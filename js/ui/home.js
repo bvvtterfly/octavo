@@ -11,6 +11,7 @@ import { dress, stack, faceOf } from '../reader/look.js';
 import { shelfDocs, statusOf, docs, doc, usable } from '../store/library.js';
 import { live } from '../store/marks.js';
 import { secondsOn, dayOf, streak } from '../store/sessions.js';
+import { account } from '../store/sync.js';
 
 const greeting = () => { const h = new Date().getHours(); return h < 5 ? 'A late hour' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
 const today = () => new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', ...(room.value === 'journal' ? { year: 'numeric' } : {}) });
@@ -64,5 +65,6 @@ function Passage() {
 }
 
 function Welcome({ paste }) {
-  return html`<section class="welcome"><div class="welcome-card leafy"><div class="end-orn" aria-hidden="true">${'\ue003'}</div><h2>Bring in the first book</h2><p>PDF, EPUB, Word, web pages and plain text. The file is kept as it is; beside it, its text is set as a page you can read in comfort and shape to your liking.</p><div class="row center"><${Btn} kind="primary" icon="plus" onClick=${() => pickFiles()}>Choose files …<//><${Btn} icon="pencil" onClick=${paste}>Paste a text<//></div><p class="hint">Everything stays with you: on this device and, if you are signed in to Claude, in your own private storage there.</p></div><div class="lend"><${Title}>Or borrow from the house<//><${Starters} /></div></section>`;
+  const a = account.value.state, look = a === 'opening' ? 'Looking whether your account already holds a library …' : a === 'late' ? 'Your account does not answer yet. If it holds a library, the books appear here as soon as it does.' : '';
+  return html`<section class="welcome"><div class="welcome-card leafy"><div class="end-orn" aria-hidden="true">${'\ue003'}</div><h2>Bring in the first book</h2><p>PDF, EPUB, Word, web pages and plain text. The file is kept as it is; beside it, its text is set as a page you can read in comfort and shape to your liking.</p>${look && html`<p class="looking" role="status"><${Icon} name=${a === 'late' ? 'cloudoff' : 'cloud'} size="20" />${look}</p>`}<div class="row center"><${Btn} kind="primary" icon="plus" onClick=${() => pickFiles()}>Choose files …<//><${Btn} icon="pencil" onClick=${paste}>Paste a text<//></div><p class="hint">Everything stays with you: on this device and, if you are signed in to Claude, in your own private storage there.</p></div><div class="lend"><${Title}>Or borrow from the house<//><${Starters} /></div></section>`;
 }

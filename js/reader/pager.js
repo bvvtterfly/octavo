@@ -42,7 +42,8 @@ export class Pager extends Surface {
       Object.assign(l.head.style, { left: Math.round((W - wide) / 2) + 'px', width: wide + 'px', top: Math.round(top - head) + 'px' }); Object.assign(l.foot.style, { left: Math.round((W - wide) / 2) + 'px', width: wide + 'px', top: Math.round(top + h + Math.max(4, (H - top - h - 16) * .42)) + 'px' }); set('--gutter', this.g.gap + 'px'); l.seg = -1;
     }
     this.sig = [w, h, this.per, ...['--ff', '--fh', '--fs', '--line', '--fw', '--ls', '--ps', '--ind', '--hs', '--step', '--drop-lines'].map(k => this.on.el.style.getPropertyValue(k)), ...['align', 'hyph', 'figs', 'liga', 'hstyle', 'quote', 'pageno', 'opening', 'drop', 'divider', 'density', 'lead'].map(k => this.on.el.dataset[k]), this.book.model.made].join('|');
-    this.counts = []; this.total = 0; this.#show(this.on, this.pos); this.#recall(); this.#later(); this.#tell(true);
+    this.counts = []; this.total = 0; this.#show(this.on, this.pos); const d = this.drag; if (d) { d.goal = this.#beside(d.dir); if (d.goal) this.#place(this.off, d.goal); }          // a font may arrive while a page is being pulled
+    this.#recall(); this.#later(); this.#tell(true);
   }
 
   /* ---------- setting pages ---------- */
@@ -82,7 +83,7 @@ export class Pager extends Surface {
     const title = d.title || '', chapter = part && part.title || title; l.head.style.display = L.head ? '' : 'none'; l.head.dataset.open = opens && !twice ? '1' : '0'; l.head.replaceChildren(); const put = (p, t, c) => { const s = el('span', c, p); s.textContent = t; };
     if (twice) { put(l.head, title); put(l.head, opens ? '' : chapter); } else put(l.head, chapter === title || l.page % 2 ? title : chapter);
     l.foot.replaceChildren(); l.foot.dataset.style = L.progress; const pg = this.book.pageAt(S), left = this.counts[l.seg] ? (this.counts[l.seg] - l.page - 1) : null;
-    if (L.progress === 'folio') { if (twice) { put(l.foot, n ? String(n) : ''); put(l.foot, n ? String(n + 1) : ''); } else put(l.foot, n ? String(n) : l.pages > 1 ? `${left} ${left === 1 ? 'page' : 'pages'} left` : ''); }
+    if (L.progress === 'folio') { if (twice) { put(l.foot, n ? String(n) : ''); put(l.foot, n ? String(n + 1) : ''); } else put(l.foot, n ? String(n) : l.pages > 1 ? left ? `${left} ${left === 1 ? 'page' : 'pages'} left` : 'last page' : ''); }
     l.info = { page: n, total: this.total * this.per, left, printed: pg };
   }
   #tell(quietly) { for (const l of this.leaves) if (l.seg >= 0) this.#dressEdges(l); if (!quietly) this.hooks.moved(this.place()); }

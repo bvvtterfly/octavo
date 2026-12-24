@@ -23,8 +23,11 @@ export async function takeSessions(list) { const by = new Map(list.map(s => [s.i
 export async function moveSessions(from, to) { const l = await db.of('sessions', from); if (!l.length) return; await takeSessions(l.map(s => ({ ...s, id: s.id.replace(from, to), doc: to }))); await db.del('sessions', ...l.map(s => s.id)); sessions.value = sessions.peek().filter(s => s.doc !== from); tell('sessions', to); }
 export const secondsOn = computed(() => { const m = new Map(); for (const s of sessions.value) m.set(s.day, (m.get(s.day) || 0) + s.secs); return m; });
 export const secondsFor = computed(() => { const m = new Map(); for (const s of sessions.value) m.set(s.doc, (m.get(s.doc) || 0) + s.secs); return m; });
+export const wordsFor = computed(() => { const m = new Map(); for (const s of sessions.value) m.set(s.doc, (m.get(s.doc) || 0) + s.words); return m; });
 export const totals = computed(() => sessions.value.reduce((n, s) => ({ secs: n.secs + s.secs, words: n.words + s.words }), { secs: 0, words: 0 }));
 /** Days in a row with at least a minute of reading, counting back from today or yesterday. */
 export const streak = computed(() => { let n = 0; const on = d => (secondsOn.value.get(dayOf(d)) || 0) >= 60, day = 864e5; let t = Date.now(); if (!on(t)) t -= day; while (on(t)) { n++; t -= day; } return n; });
+/** The longest such run there has been. */
+export const longest = computed(() => { let best = 0, n = 0, last = 0; for (const t of [...secondsOn.value].filter(x => x[1] >= 60).map(x => Date.parse(x[0] + 'T12:00')).sort((a, b) => a - b)) { n = Math.round((t - last) / 864e5) === 1 ? n + 1 : 1; best = Math.max(best, n); last = t; } return best; });
 /** Words per minute, measured over the reader's own sessions; a common value until there is enough to go by. */
 export const pace = computed(() => { const l = sessions.value.filter(s => s.secs > 120 && s.words > 200), secs = l.reduce((n, s) => n + s.secs, 0), words = l.reduce((n, s) => n + s.words, 0); return secs > 900 ? Math.max(90, Math.min(600, words / secs * 60)) : 230; });

@@ -3,7 +3,7 @@
 import { signal, computed, effect, untracked, batch } from '../../vendor/signals.js';
 import { doc as docOf, model, patch, setPlace, journalPlace, docs, reread, outdated, fetchDocument } from '../store/library.js';
 import { marks, marksOf, addMark, editMark, dropMark, undropMark, reanchor } from '../store/marks.js';
-import { pace } from '../store/sessions.js';
+import { pace, wordsFor } from '../store/sessions.js';
 import { Book } from './book.js';
 import { prepare } from './blocks.js';
 import { Flow } from './flow.js';
@@ -74,9 +74,11 @@ export class Session {
   /* ---------- the place ---------- */
   #moved(p) { if (!p) return; const was = this.place.peek(); if (was.at === p.at && was.frac === p.frac && was.page === p.page && was.total === p.total) return; this.place.value = p; }
   #settled(p) { this.#moved(p); const s = this.surface && this.surface.span(); if (this.track && s) this.track.rest(p.at, Math.max(0, s[1] - s[0])); clearTimeout(this.saving); this.saving = setTimeout(() => this.#save(), 500); this.stayAwake(); }
-  #record() { const p = this.place.peek(); return { b: p.b, o: p.o, at: p.at, frac: p.frac, done: !!p.done }; }
+  /** Whether the end was reached by reading and not only by a jump: a good part of the words must have passed since the book was begun. */
+  #read() { const d = docOf(this.id); return (wordsFor.peek().get(this.id) || 0) - ((d && d.since) || 0) + (this.track ? this.track.unlogged : 0) >= this.book.words * .4; }
+  #record() { const p = this.place.peek(); return { b: p.b, o: p.o, at: p.at, frac: p.frac, done: !!p.done && this.#read() }; }
   #journal() { if (this.book && this.surface) journalPlace(this.id, this.#record()); }
-  async #save() { clearTimeout(this.saving); if (!this.book) return; const r = this.#record(), d = docOf(this.id); if (!d || d.purged || (d.pos && d.pos.b === r.b && d.pos.o === r.o && d.frac === r.frac)) return; await setPlace(this.id, r).catch(e => console.warn('Place not saved', e)); }
+  async #save() { clearTimeout(this.saving); if (!this.book) return; const r = this.#record(), d = docOf(this.id); if (!d || d.purged || (d.pos && d.pos.b === r.b && d.pos.o === r.o && d.frac === r.frac && !(r.done && !d.finishedAt))) return; await setPlace(this.id, r).catch(e => console.warn('Place not saved', e)); }
 
   /** Goes somewhere and remembers where one came from. */
   jump(p, { flash = true, quietly = false, where = 'heading' } = {}) { if (!this.surface) { this.start = p; return; } const here = this.surface.place(); if (!this.surface.visible(p) && !quietly) this.trail.value = [...this.trail.peek().slice(-9), { b: here.b, o: here.o, at: here.at }]; this.surface.goTo(p, { flash, where, soft: true }); this.#settled(this.surface.place()); }

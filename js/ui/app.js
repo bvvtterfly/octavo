@@ -10,7 +10,8 @@ import { Log } from './log.js';
 import { Appearance } from './appearance.js';
 import { Preferences } from './preferences.js';
 import { Reader } from './reader.js';
-import { DropZone, Jobs, pickFiles } from './importer.js';
+import { DropZone, Jobs } from './importer.js';
+import { add, Adding } from './adding.js';
 import { wearFaces } from './faces.js';
 import { startMirror, mirror, onFonts } from '../store/sync.js';
 import { Safekeeping } from './safekeeping.js';
@@ -33,9 +34,9 @@ function Shell({ r }) {
   useLayoutEffect(() => { const t = tops.get(key) || 0; hall.current.scrollTop = t; setRaised(t > 8); }, [key]);
   useEffect(() => { const k = e => { if (e.key === '/' && !e.ctrlKey && !e.metaKey && !document.querySelector('dialog[open]') && !(e.target.closest && e.target.closest('input, textarea'))) { e.preventDefault(); search(); } }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
   return html`<div class="house" data-at=${r.at}><header class=${cx('masthead', raised && 'raised')}><a class="wordmark" href="#home" onClick=${e => { e.preventDefault(); if (r.at === 'home') hall.current.scrollTo({ top: 0, behavior: 'smooth' }); else go('home'); }} aria-label="Octavo, home"><${Emblem} size="30" /><span>Octavo</span></a><nav class="doors" aria-label="Rooms">${NAV.map(([k, l]) => html`<button type="button" class=${at === k ? 'on' : ''} aria-current=${at === k ? 'page' : undefined} onClick=${() => go(k)}>${l}</button>`)}</nav><span class="grow"></span>
-      <${IconBtn} icon="search" label="Search the library" cls="only-wide" onClick=${search} /><${IconBtn} icon="plus" label="Add documents" cls="only-wide" onClick=${() => pickFiles(r.at === 'shelf' ? { cols: [r.id] } : {})} /><${IconBtn} icon=${dark.value ? 'sun' : 'moon'} label=${dark.value ? 'Lights on' : 'Lights off'} onClick=${toggleLights} /><${IconBtn} icon="brush" label="Appearance" on=${r.at === 'appearance'} onClick=${() => go('appearance')} /><${IconBtn} icon="sliders" label="Preferences" on=${r.at === 'preferences'} onClick=${() => go('preferences')} /></header>
+      <${IconBtn} icon="search" label="Search the library" cls="only-wide" onClick=${search} /><${IconBtn} icon="plus" label="Add documents" cls="only-wide" onClick=${add} /><${IconBtn} icon=${dark.value ? 'sun' : 'moon'} label=${dark.value ? 'Lights on' : 'Lights off'} onClick=${toggleLights} /><${IconBtn} icon="brush" label="Appearance" on=${r.at === 'appearance'} onClick=${() => go('appearance')} /><${IconBtn} icon="sliders" label="Preferences" on=${r.at === 'preferences'} onClick=${() => go('preferences')} /></header>
     <main class="hall scrolls" ref=${hall} tabindex="-1" onScroll=${e => { const t = e.currentTarget.scrollTop; tops.set(key, t); if ((t > 8) !== raised) setRaised(t > 8); }}><${Standing} />${html`<${Page} key=${key} shelf=${r.id} />`}</main>
-    <nav class="tab-bar" aria-label="Rooms">${NAV.map(([k, l, i], n) => html`${n === 2 && html`<button type="button" class="tab add" onClick=${() => pickFiles(r.at === 'shelf' ? { cols: [r.id] } : {})}><span class="add-disc"><${Icon} name="plus" size="24" /></span><span>Add</span></button>`}<button type="button" class=${cx('tab', at === k && 'on')} aria-current=${at === k ? 'page' : undefined} onClick=${() => { if (at === k && r.at === k) hall.current.scrollTo({ top: 0, behavior: 'smooth' }); else go(k); }}><${Icon} name=${i} size="25" /><span>${l}</span></button>`)}</nav></div>`;
+    <nav class="tab-bar" aria-label="Rooms">${NAV.map(([k, l, i], n) => html`${n === 2 && html`<button type="button" class="tab add" onClick=${add}><span class="add-disc"><${Icon} name="plus" size="24" /></span><span>Add</span></button>`}<button type="button" class=${cx('tab', at === k && 'on')} aria-current=${at === k ? 'page' : undefined} onClick=${() => { if (at === k && r.at === k) hall.current.scrollTo({ top: 0, behavior: 'smooth' }); else go(k); }}><${Icon} name=${i} size="25" /><span>${l}</span></button>`)}</nav></div>`;
 }
 /** What must be known at all times: that nothing is being kept, or that space has run out. */
 function Standing() { return db.volatile ? html`<div class="standing"><${Icon} name="warn" size="20" /><p><strong>Nothing can be kept in this window.</strong> The browser refuses storage here, as private windows do. You can read, but documents and notes will be gone when it closes. Save a backup under Preferences before you leave.</p></div>` : null; }
@@ -47,7 +48,7 @@ function App() {
   const [error, reset] = useErrorBoundary(e => { console.error(e); }), r = route.value;
   useEffect(() => { const d = r.at === 'book' && docs.value.get(r.id); if (d && d.into) { go('book-' + d.into); return; } document.title = d ? `${d.title} – Octavo` : 'Octavo'; }, [r.at, r.id]);
   if (error) return html`<${Fallen} error=${error} again=${reset} /><${Voices} />`;
-  return html`${r.at === 'book' ? html`<${Reader} key=${r.id} id=${r.id} />` : html`<${Shell} r=${r} />`}<${Jobs} /><${Safekeeping} /><${DropZone} /><${Voices} />`;
+  return html`${r.at === 'book' ? html`<${Reader} key=${r.id} id=${r.id} />` : html`<${Shell} r=${r} />`}<${Jobs} /><${Adding} /><${Safekeeping} /><${DropZone} /><${Voices} />`;
 }
 
 /* ---------- opening the door ---------- */

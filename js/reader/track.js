@@ -13,6 +13,8 @@ export class Tracker {
   }
   /** Call when the page has come to rest. at: first visible character; seen: characters on the screen. */
   rest(at, seen) { this.alive = performance.now(); if (this.at !== null) { const d = at - this.at; if (d > 0 && d < Math.max(2500, seen * 2.2)) this.words += Math.min(d / this.cpw, (this.dwell + 1) * FASTEST); } this.at = at; this.seen = seen; this.dwell = 0; }
+  /** Words read and not yet written down, with what may have been read of the present page. */
+  get unlogged() { return this.words + (this.seen ? Math.min(this.seen / this.cpw, this.dwell * FASTEST * .4) : 0); }
   /** The last page counts when it has been stayed on long enough. */
   flush(last) { if (last && this.seen) this.words += Math.min(this.seen / this.cpw, this.dwell * FASTEST * .4); const s = this.secs, w = Math.round(this.words); if (s < 5 && !w) return; this.secs = 0; this.words = 0; if (s) logReading(this.doc, s, w).catch(e => console.warn('Reading time not saved', e)); }
   stop(last) { this.flush(last); clearInterval(this.timer); document.removeEventListener('visibilitychange', this.hide); for (const e of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart']) removeEventListener(e, this.wake, { capture: true }); }

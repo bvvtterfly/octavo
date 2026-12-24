@@ -15,12 +15,15 @@ export const PIECES = [
   { id: 'emerson-circles', title: 'Circles', author: 'Ralph Waldo Emerson', year: '1841', mins: 21, note: 'Around every circle another can be drawn.', cover: { kind: 'marbled', set: 1, form: 0 } },
 ];
 const fileOf = p => p.title + '.html';
-export async function borrow(p) {
+/** The document a piece has become, if it was borrowed. */
+export const lent = p => shelfDocs.value.find(d => d.name === fileOf(p));
+export async function borrow(p, cols) {
   const r = await fetch(new URL(`../../library/${p.id}.html`, import.meta.url)); if (!r.ok) throw new Error('This piece could not be fetched. Is there a connection?');
-  const [id] = await take([{ name: fileOf(p), bytes: new Uint8Array(await r.arrayBuffer()) }], {}); return id;
+  const [id] = await take([{ name: fileOf(p), bytes: new Uint8Array(await r.arrayBuffer()) }], { cols }); return id;
 }
-export function Starters({ compact }) {
-  const [busy, setBusy] = useState(null), have = p => shelfDocs.value.find(d => d.name === fileOf(p)), list = compact ? PIECES.filter(p => !have(p)) : PIECES;
-  const press = async p => { const d = have(p); if (d) { openBook(d.id); return; } setBusy(p.id); try { const id = await borrow(p); if (id && !compact) openBook(id); } catch (e) { toast(e.message, { kind: 'bad' }); } setBusy(null); };
-  return html`<div class=${cx('starters', compact && 'compact')}>${list.map(p => html`<article class="starter" key=${p.id}><button type="button" class="starter-cover" onClick=${() => press(p)} aria-label=${`${have(p) ? 'Open' : 'Borrow'} ${p.title}`}><${Cover} d=${{ id: p.id, title: p.title, author: p.author, year: p.year, cover: p.cover }} /></button><div class="starter-text"><h3>${p.title}</h3><p>${p.author}</p><small>${p.note}${compact ? '' : ` About ${p.mins} minutes.`}</small><${Btn} busy=${busy === p.id} onClick=${() => press(p)}>${have(p) ? 'Open' : 'Borrow'}<//></div></article>`)}</div>`;
+/** compact: only what is not in the library yet. onOpen: stay with the list after borrowing, and say when a piece is opened. */
+export function Starters({ compact, cols, onOpen }) {
+  const [busy, setBusy] = useState(null), have = lent, list = compact ? PIECES.filter(p => !have(p)) : PIECES;
+  const press = async p => { const d = have(p); if (d) { if (onOpen) onOpen(); openBook(d.id); return; } setBusy(p.id); try { const id = await borrow(p, cols); if (id && !compact && !onOpen) openBook(id); } catch (e) { toast(e.message, { kind: 'bad' }); } setBusy(null); };
+  return html`<div class=${cx('starters', compact && 'compact')}>${list.map(p => html`<article class="starter" key=${p.id}><button type="button" class="starter-cover" onClick=${() => press(p)} aria-label=${`${have(p) ? 'Open' : 'Borrow'} ${p.title}`}><${Cover} d=${{ id: p.id, title: p.title, author: p.author, year: p.year, cover: p.cover }} /></button><div class="starter-text"><h3>${p.title}</h3><p>${p.author}</p><small>${p.note}${compact ? '' : ` About ${p.mins} minutes.`}</small><${Btn} busy=${busy === p.id} kind=${onOpen && have(p) ? 'primary' : undefined} onClick=${() => press(p)}>${have(p) ? 'Open' : 'Borrow'}<//></div></article>`)}</div>`;
 }

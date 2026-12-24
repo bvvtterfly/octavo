@@ -10,12 +10,14 @@ import { saveFile, safeName } from '../store/host.js';
 import { inAccount, account } from '../store/sync.js';
 import { docs, patch, statusOf, remove, restore, model as loadModel, picture, keepPicture, original, reread, shelfDocs, usable, sendAway, fetchDocument } from '../store/library.js';
 import { marksOf } from '../store/marks.js';
-import { secondsFor, pace } from '../store/sessions.js';
+import { secondsFor, wordsFor, pace } from '../store/sessions.js';
 import { thumbnail } from '../store/thumbs.js';
 
 export const FORMAT = { pdf: 'PDF', epub: 'EPUB', docx: 'Word document', html: 'Web page', txt: 'Plain text' };
 export const Fold = ({ title, note, icon, open, children }) => { const [on, set] = useState(!!open); return html`<details class="fold" open=${on} onToggle=${e => set(e.currentTarget.open)}><summary>${icon && html`<${Icon} name=${icon} size="20" />`}<span>${title}</span>${note && html`<small>${note}</small>`}<${Icon} name="down" size="18" /></summary>${on && html`<div class="fold-in">${children}</div>`}</details>`; };
 export function bin(d, after) { return remove(d.id).then(() => { after && after(); toast(`“${d.title.length > 34 ? d.title.slice(0, 32) + '…' : d.title}” removed`, { undo: () => restore(d.id), ms: 8000 }); }); }
+/** Takes the mark of a finished book away. From here on the words are counted anew, so that reaching the end again finishes it again. */
+export const unfinish = id => patch(id, { finishedAt: undefined, since: Math.round(wordsFor.peek().get(id) || 0) });
 export const progressText = d => d.state === 'failed' ? 'Could not be read' : d.state === 'importing' ? 'Being read' : d.finishedAt ? `Finished ${when(d.finishedAt)}` : d.openedAt ? `${Math.round((d.frac || 0) * 100)} %` : 'Not yet opened';
 /** The same with a word on where the document is, for lists. */
 export const stateText = d => progressText(d) + (d.state === 'away' ? inAccount(d) ? ' · in your account' : ' · file missing here' : '');
@@ -39,7 +41,7 @@ const again = d => reread(d.id).then(() => toast(`“${d.title}” was read agai
 const inReader = d => route.peek().at === 'book' && route.peek().id === d.id;
 /** The deeds that can be done to a document from any list. */
 export function docMenu(d, { close, gone, notes = marksOf(d.id).length, details, choose } = {}) {
-  return [details && { icon: 'info', label: 'About this document', run: details }, { icon: 'star', label: d.fav ? 'Remove from favourites' : 'Add to favourites', run: () => patch(d.id, { fav: d.fav ? undefined : Date.now() }) }, usable(d) && (d.finishedAt ? { icon: 'undo', label: 'Mark as unfinished', run: () => patch(d.id, { finishedAt: undefined }) } : { icon: 'check', label: 'Mark as finished', run: () => patch(d.id, { finishedAt: Date.now(), openedAt: d.openedAt || Date.now() }) }), choose && { icon: 'select', label: 'Select several', run: choose }, null,
+  return [details && { icon: 'info', label: 'About this document', run: details }, { icon: 'star', label: d.fav ? 'Remove from favourites' : 'Add to favourites', run: () => patch(d.id, { fav: d.fav ? undefined : Date.now() }) }, usable(d) && (d.finishedAt ? { icon: 'undo', label: 'Mark as unfinished', run: () => unfinish(d.id) } : { icon: 'check', label: 'Mark as finished', run: () => patch(d.id, { finishedAt: Date.now(), openedAt: d.openedAt || Date.now() }) }), choose && { icon: 'select', label: 'Select several', run: choose }, null,
     { icon: 'export', label: 'Save highlights and notes …', disabled: !notes, run: () => exportNotes([d.id], `${d.title} – notes`).then(r => r === 'saved' && toast('Notes saved'), e => toast(e.message, { kind: 'bad' })) },
     { icon: 'download', label: 'Save the original file …', disabled: d.state === 'away', note: d.state === 'away' ? 'Open the document once to fetch it' : '', run: async () => { try { const b = await original(d.id); if (!b) throw new Error('The original file is not on this device.'); if (await saveFile(safeName(d.name.replace(/\.\w+$/, ''), d.format), b) === 'saved') toast('Original saved'); } catch (e) { toast(e.message, { kind: 'bad' }); } } },
     !d.state && { icon: 'refresh', label: 'Read the file again', note: 'Notes keep their places', run: () => again(d) }, d.state === 'away' && inAccount(d) && { icon: 'cloud', label: 'Fetch to this device', run: () => { toast(`Fetching “${d.title.slice(0, 40)}” …`); fetchDocument(d.id).then(() => toast('It is on this device now'), e => toast(e.message, { kind: 'bad' })); } }, !d.state && inAccount(d) && !inReader(d) && { icon: 'cloud', label: 'Keep only in the account', note: `Frees about ${size(d.size * 1.3)} on this device`, run: () => sendAway(d.id).then(() => toast('It will be fetched again when you open it'), e => toast(e.message, { kind: 'bad' })) }, null, { icon: 'trash', label: 'Remove from the library', danger: true, run: () => bin(d, () => { close && close(); gone && gone(); }) }];

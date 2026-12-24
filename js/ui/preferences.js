@@ -25,7 +25,7 @@ export function Preferences() {
     <div class="pref-grid"><div class="pref-col">
       <${Card} title="While reading">
         <${Switch} label="Keep the screen on" note=${navigator.wakeLock ? 'It may go dark again after eight minutes without a sign of you.' : 'This browser does not allow it.'} on=${!!navigator.wakeLock && u.awake} disabled=${!navigator.wakeLock} onChange=${v => ui.set({ awake: v })} />
-        <${Switch} label="Keys for everything" note=${html`Arrows turn pages, B sets a bookmark, and so on. <button type="button" class="link" onClick=${e => { e.preventDefault(); setKeys(true); }}>Show the keys</button>`} on=${u.keys} onChange=${v => ui.set({ keys: v })} />
+        ${(!u.keys || matchMedia('(any-hover: hover)').matches) && html`<${Switch} label="Keys for everything" note=${html`Arrows turn pages, B sets a bookmark, and so on. <button type="button" class="link" onClick=${e => { e.preventDefault(); setKeys(true); }}>Show the keys</button>`} on=${u.keys} onChange=${v => ui.set({ keys: v })} />`}
         <div class="pref-line"><span>A new highlight is</span><${Inks} value=${u.ink} onPick=${c => ui.set({ ink: c })} /></div>
         <label class="pick"><span>Goal for a day</span><select value=${String(u.goal || 0)} onChange=${e => ui.set({ goal: +e.target.value })}>${GOALS.map(g => html`<option value=${String(g)}>${g ? `${g} minutes` : 'None'}</option>`)}</select></label>
         ${Object.keys(u.hints || {}).length > 0 && html`<div class="row"><${Btn} icon="undo" onClick=${() => { ui.set({ hints: {} }); toast('The first explanations will appear again'); }}>Show the first explanations again<//></div>`}

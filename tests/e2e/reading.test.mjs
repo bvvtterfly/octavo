@@ -1,0 +1,81 @@
+/* Reading as a reader does it: with a finger on a phone, with keyboard and mouse on a computer. */
+import test from 'node:test'; import assert from 'node:assert/strict'; import { app } from '../tools/app.mjs'; import { hand } from '../tools/hand.mjs'; import { epub, web, prose } from '../tools/books.mjs';
+
+const NOTE = i => i < 2 ? `<p>Words that carry a note<a epub:type="noteref" href="#n${i}">1</a> in the middle of chapter ${i + 1}, and go on for a little while after it.</p><aside epub:type="footnote" id="n${i}"><p>The <em>words</em> of note ${i + 1}.</p></aside>` : '';
+const BOOK = epub('The Proof Book', 6, 14, { chapter: NOTE }), ALL = [0, 1, 2, 3, 4, 5].flatMap(i => [...Array(14).keys()].map(k => prose(i * 100 + k))), count = w => ALL.join(' ').split(new RegExp(w, 'i')).length - 1;
+const open = async (device, files = [BOOK]) => { const a = await app({ device }), h = await hand(a); await a.open(); await a.look({ ui: { hints: { reader: 1 } } }); await a.add(files); return { a, h, P: a.page }; };
+const near = (x, y, d, what) => assert.ok(Math.abs(x - y) <= d, `${what || 'near'}: ${x} and ${y}`);
+
+test('with a finger', async t => {
+  const { a, h, P } = await open('phone');
+  try {
+    await a.read('The Proof Book.epub'); let s;
+    await t.test('scrolling sends the controls away, and the place is there again after a reload', async () => {
+      assert.equal((await h.now()).at, 0); await h.wait(1900); for (let i = 0; i < 4; i++) { await h.swipe([190, 640], [190, 160]); await h.wait(500); } s = await h.until(s => s.at > 1500 && s.bars === 'off'); await h.wait(900); s = await h.now();
+      await P.reload(); await P.waitForSelector('.stage[data-ready="1"]'); await h.wait(500); const n = await h.now(); near(n.at, s.at, 70, 'place after the reload'); assert.equal(await P.title(), 'The Proof Book – Octavo');
+    });
+    await t.test('a tap calls the controls, another sends them away', async () => { await h.bars(false); assert.equal((await h.now()).bars, 'off'); await h.tap(195, 380); await h.until(s => s.bars === 'on'); await h.wait(300); await h.tap(195, 380); await h.until(s => s.bars === 'off'); });
+    await t.test('words become a highlight, the highlight opens its card, and the note saves itself', async () => {
+      await a.read('The Proof Book.epub', { b: 6, o: 0 }); await h.wait(500); const words = prose(4).slice(40, 82); assert.ok(await h.choose(words, true)); await P.waitForSelector('.select-bar'); await P.locator('.select-bar .ink-dot.verdigris').tap(); s = await h.until(s => s.marks.length === 1); assert.equal(s.marks[0].q, words); assert.equal(s.marks[0].c, 'verdigris');
+      assert.equal(await P.evaluate(() => [...document.querySelectorAll('mark.hl.verdigris')].map(e => e.textContent).join('')), words); await h.wait(300); const m = await h.middle('mark.hl'); await h.tap(m.x, m.y); await P.waitForSelector('.pop-mark'); assert.equal((await h.now()).marks.length, 1);
+      await P.locator('.pop-mark textarea').fill('Compare the preface.'); await P.locator('.pop-mark .tag-line input').fill('poetics, thesis'); await h.wait(750); await P.locator('.pop-mark .ink-dot.lapis').tap(); await h.wait(150); await P.locator('.pop-foot .btn').tap(); await P.waitForSelector('.pop-mark', { state: 'detached' });
+      await P.reload(); await P.waitForSelector('mark.hl.lapis'); s = await h.now(); assert.equal(s.marks[0].n, 'Compare the preface.'); assert.deepEqual(s.marks[0].tags, ['poetics', 'thesis']);
+    });
+    await t.test('a tap beside a highlight does not open it', async () => { await h.wait(400); const m = await h.middle('mark.hl'); await h.tap(m.x, Math.min(780, m.bottom + 90)); await h.wait(450); assert.equal(await P.locator('.pop-mark').count(), 0); });
+    await t.test('a bookmark is placed, listed, and leads back', async () => {
+      await h.bars(); await P.locator('.bar.top [aria-label="Bookmark this page"]').tap(); s = await h.until(s => s.marks.some(m => m.kind === 'bm')); const at = s.at; await a.look({ ui: { hints: { reader: 1 } } }); await P.locator('.tool[title=Contents]').tap(); await P.locator('.lists .toc button', { hasText: 'Chapter 5' }).tap(); await h.until(s => s.at > at + 3000); await h.wait(300);
+      const head = await P.evaluate(() => { const e = [...document.querySelectorAll('.page .k-h')].find(x => x.textContent === 'Chapter 5'), r = e.getBoundingClientRect(), bar = document.querySelector('.bar.top').getBoundingClientRect(); return { top: r.top, bar: document.querySelector('.reader').dataset.bars === 'on' ? bar.bottom : 0 }; }); assert.ok(head.top >= head.bar && head.top < 420, JSON.stringify(head));
+      await h.bars(); await P.locator('.tool[title=Contents]').tap(); await P.locator('.lists [role=tab]', { hasText: 'Bookmarks' }).tap(); await P.locator('.lists .mark-go').first().tap(); await h.until(s => Math.abs(s.at - at) < 90, 3000, 'the bookmark'); await h.bars(); assert.equal(await P.locator('.bar.top [aria-label="Remove the bookmark"]').count(), 1);
+    });
+    await t.test('search finds every occurrence and shows it on the page', async () => {
+      await h.bars(); await P.locator('.tool[title=Search]').tap(); await P.locator('.finder input[type=search]').fill('lamp'); s = await h.until(s => s.hits > 0); assert.equal(s.hits, count('lamp')); await P.locator('.finder .hits button').nth(3).tap(); await h.until(s => s.hit === 3); await h.wait(300); const box = await h.middle('mark.find.now'); assert.ok(box && box.top > 50 && box.bottom < 800, JSON.stringify(box));
+      await P.locator('.find-bar [aria-label=Next]').tap(); await h.until(s => s.hit === 4); await P.locator('.find-bar [aria-label="End the search"]').tap(); await h.until(s => s.hits === 0); assert.equal(await P.locator('mark.find').count(), 0);
+    });
+    await t.test('a note sign opens the note', async () => { await a.read('The Proof Book.epub', { b: 15, o: 0 }); await h.wait(500); const n = P.locator('.stage .nr').first(); await n.scrollIntoViewIfNeeded(); await h.wait(400); await n.tap(); await P.waitForSelector('.pop-note'); assert.match(await P.locator('.pop-note .note-text').innerText(), /The words of note 1\./); await P.locator('.pop-note [aria-label="Next note"]').tap(); assert.match(await P.locator('.pop-note .note-text').innerText(), /The words of note 2\./); await P.locator('.pop-note [aria-label=Close]').tap(); await P.waitForSelector('.pop-note', { state: 'detached' }); });
+    await t.test('type changes at once, the place stays, and it is remembered', async () => {
+      const size = () => P.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.page .k-p')).fontSize)); await a.read('The Proof Book.epub', { b: 22, o: 0 }); await h.wait(500); const was = await size(), from = await h.now(); await h.bars(); await P.locator('.tool[title=Appearance]').tap(); await P.locator('.panel [role=tab]', { hasText: 'Type' }).first().tap(); for (let i = 0; i < 4; i++) await P.locator('.nudge[aria-label="More: Size"]').tap(); await h.wait(500); const now = await size(); near(now - was, 2, .6, 'two steps larger'); const s = await h.now(); near(s.at, from.at, 200, 'place after the change');
+      await P.locator('.panel [role=tab]', { hasText: 'Presets' }).first().tap(); await P.locator('.preset-go', { hasText: 'Philosophy' }).first().tap(); await h.wait(400); const face = await P.evaluate(() => getComputedStyle(document.querySelector('.page .k-p')).fontFamily); await P.reload(); await P.waitForSelector('.stage[data-ready="1"]'); assert.equal(await P.evaluate(() => getComputedStyle(document.querySelector('.page .k-p')).fontFamily), face); await a.look({ type: (await h.use('data/looks.js', m => m.TYPE)) });
+    });
+    assert.deepEqual(a.log.filter(l => !/404/.test(l)), []);
+  } finally { await a.close(); }
+});
+
+test('turning pages with a finger', async t => {
+  const rtl = web('از راست', `<h1>از راست به چپ</h1>${[...Array(40).keys()].map(i => `<p>این بند شماره ${i} است و چیزی می‌گوید که باید خوانده شود، آرام و بی‌شتاب، تا پایان صفحه و پس از آن. باران بر شیشه می‌زد و چراغ روشن بود.</p>`).join('')}`).valueOf(), { a, h, P } = await open('phone', [BOOK, { ...rtl, name: 'rtl.html' }]);
+  try {
+    await a.look({ layout: { flow: 'pages', turn: 'slide' } }); await a.read('The Proof Book.epub'); await h.wait(1900); let s = await h.now(), p;
+    await t.test('a swipe turns one page, onwards and back', async () => { p = s.at; await h.swipe([320, 420], [70, 430]); s = await h.until(s => s.at > p); const second = s.at; await h.wait(500); await h.swipe([320, 420], [70, 430]); s = await h.until(s => s.at > second); await h.wait(500); await h.swipe([70, 420], [320, 430]); s = await h.until(s => s.at === second, 3000, 'the page before'); });
+    await t.test('a short pull does not turn', async () => { await h.wait(500); s = await h.now(); await h.swipe([200, 420], [172, 420], { ms: 400 }); await h.wait(600); assert.equal((await h.now()).at, s.at); });
+    await t.test('a page keeps its order when the type is set anew while it is being pulled', async () => { await h.wait(500); s = await h.now(); const pull = h.swipe([320, 420], [60, 420], { ms: 600, steps: 14 }); await h.wait(260); await h.use('ui/reader.js', m => { const f = m.reading.session.surface; f.layout(f.look); }); await pull; const n = await h.until(x => x.at > s.at); near(n.span[0], s.span[1], 2, 'the next page'); await h.wait(700); });
+    await t.test('a tap at the side turns, in the middle it calls the controls', async () => { await h.bars(false); s = await h.now(); await h.tap(375, 420); const n = await h.until(x => x.at > s.at); await h.wait(500); await h.tap(14, 420); await h.until(x => x.at < n.at); await h.wait(500); await h.tap(195, 420); await h.until(x => x.bars === 'on'); await h.bars(false); });
+    await t.test('no line is lost or cut between pages', async () => { let end = null; for (let i = 0; i < 6; i++) { await h.wait(420); const { span } = await h.now(); if (end !== null) near(span[0], end, 2, 'the next page begins where the last one ended'); end = span[1]; await h.tap(375, 420); } });
+    await t.test('the place is the same after changing to scrolling and back', async () => { await h.wait(500); s = await h.now(); await a.look({ layout: { flow: 'scroll' } }); await h.until(x => x.kind === 'scroll'); await h.wait(500); near((await h.now()).at, s.at, 60, 'in the scroll'); await a.look({ layout: { flow: 'pages' } }); await h.until(x => x.kind === 'pages'); await h.wait(500); const n = await h.now(); assert.ok(n.span[0] <= s.at + 1 && n.span[1] > s.at, JSON.stringify([n.span, s.at])); });
+    await t.test('a text from right to left turns the other way', async () => { await a.read('rtl.html'); await h.wait(1500); s = await h.now(); await h.swipe([70, 420], [320, 430]); const n = await h.until(x => x.at > s.at, 3000, 'onwards'); await h.wait(500); await h.tap(14, 420); const m = await h.until(x => x.at > n.at, 3000, 'onwards by a tap at the left'); await h.wait(500); await h.tap(375, 420); await h.until(x => x.at < m.at, 3000, 'back by a tap at the right'); });
+    assert.deepEqual(a.log.filter(l => !/404/.test(l)), []);
+  } finally { await a.close(); }
+});
+
+test('with keyboard and mouse', async t => {
+  const { a, h, P } = await open('desktop'), K = k => P.keyboard.press(k);
+  try {
+    await a.read('The Proof Book.epub'); await h.wait(600); let s;
+    await t.test('keys: chapters, page by number, back, search, bookmark, size, lights', async () => {
+      await K(']'); await h.until(s => s.at > 500); await K(']'); s = await h.until(s => s.at > 6000); await K('['); await h.until(x => x.at < s.at); await K('g'); await P.locator('dialog input').fill('50 %'); await K('Enter'); s = await h.until(x => Math.abs(x.frac - .5) < .03, 3000, 'the middle'); await K('Alt+ArrowLeft'); await h.until(x => x.frac < .4, 3000, 'back again');
+      await K('b'); await h.until(x => x.marks.some(m => m.kind === 'bm')); await K('b'); await h.until(x => !x.marks.some(m => m.kind === 'bm')); await K('c'); await P.waitForSelector('.lists'); await K('Escape'); await P.waitForSelector('.lists', { state: 'detached' }); await K('/'); await P.waitForSelector('.finder'); await P.keyboard.type('number305'); s = await h.until(x => x.hits === 1); await K('Enter'); await h.until(x => x.hit === 0); await K('Escape'); await h.wait(150); await K('Escape');
+      const size = () => P.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.page .k-p')).fontSize)), was = await size(); await K('+'); await h.wait(300); assert.ok(await size() > was); await K('-'); await h.wait(300); near(await size(), was, .05); await K('l'); await h.wait(300); assert.equal(await P.evaluate(() => document.documentElement.dataset.tone), 'dark'); await K('l'); await K('?'); await P.waitForSelector('dl.keys'); await K('Escape'); await h.wait(300);
+    });
+    await t.test('dragging over words offers the colours; a click opens the highlight; removing can be undone', async () => {
+      await a.read('The Proof Book.epub', { b: 6, o: 0 }); await h.wait(700); const r = await P.evaluate(() => { const p = [...document.querySelectorAll('.page .k-p')].find(x => { const r = x.getBoundingClientRect(); return r.top > 160 && r.bottom < innerHeight - 150; }), t = [...p.childNodes].find(n => n.nodeType === 3 && n.length > 80), g = document.createRange(); g.setStart(t, 10); g.setEnd(t, 34); const b = g.getClientRects()[0]; return { x0: b.left + 1, x1: b.right - 1, y: b.top + b.height / 2 }; });
+      await P.mouse.move(r.x0, r.y); await P.mouse.down(); await P.mouse.move((r.x0 + r.x1) / 2, r.y, { steps: 4 }); await P.mouse.move(r.x1, r.y, { steps: 4 }); await P.mouse.up(); await P.waitForSelector('.select-bar:not([hidden])'); await P.locator('.select-bar .ink-dot.madder').click(); s = await h.until(x => x.marks.length === 1); assert.ok(s.marks[0].q.length > 8 && s.marks[0].q.length < 40, s.marks[0].q); await h.wait(350); const m = await h.middle('mark.hl'); await P.mouse.click(m.x, m.y); await P.waitForSelector('.pop-mark'); await P.locator('.pop-mark [aria-label="Remove the highlight"]').click(); await h.until(x => x.marks.length === 0); await P.locator('.toast', { hasText: 'Highlight removed' }).locator('button', { hasText: 'Undo' }).click(); await h.until(x => x.marks.length === 1);
+    });
+    await t.test('the wheel and the arrow keys turn pages, two at a time when they face each other', async () => {
+      await a.look({ layout: { flow: 'pages', spread: 'two' } }); await h.until(x => x.kind === 'pages'); await h.wait(700); await K('Home'); await h.until(x => x.at === 0); await h.wait(300); s = await h.now(); await K('ArrowRight'); let n = await h.until(x => x.at > s.at); near(n.span[0], s.span[1], 2, 'nothing skipped'); await h.wait(500); await K('ArrowLeft'); await h.until(x => x.at === 0); await h.wait(500); await P.mouse.move(680, 430); await P.mouse.wheel(0, 120); n = await h.until(x => x.at > 0); await h.wait(700); assert.equal((await h.now()).at, n.at, 'one push of the wheel, one turn');
+    });
+    await t.test('a book is finished by reading it, not by leaping to its end', async () => {
+      await K('End'); await h.until(x => x.frac >= 1); await h.wait(900); assert.equal((await h.doc()).finishedAt, undefined); await K('ArrowRight'); await P.waitForSelector('.pop-end'); await P.locator('.pop-end .btn', { hasText: 'Mark as finished' }).click(); await h.wait(300); assert.ok((await h.doc()).finishedAt); await P.locator('.pop-end .btn', { hasText: 'Read it again' }).click(); await h.until(x => x.at === 0); await h.wait(700); assert.equal((await h.doc()).finishedAt, undefined);
+      await h.use('store/sessions.js', async (m, id) => m.logReading(id, 1500, 4000), (await h.doc()).id); await K('End'); await h.until(x => x.frac >= 1); await h.wait(1000); assert.ok((await h.doc()).finishedAt, 'finished once most of it has been read');
+    });
+    await t.test('full screen', async () => { await K('Home'); await h.wait(300); await K('f'); await h.wait(500); const on = await P.evaluate(() => !!document.fullscreenElement); assert.equal(on, true); await K('f'); await h.wait(300); assert.equal(await P.evaluate(() => !!document.fullscreenElement), false); });
+    assert.deepEqual(a.log.filter(l => !/404/.test(l)), []);
+  } finally { await a.close(); }
+});
