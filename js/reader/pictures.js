@@ -24,7 +24,8 @@ export class Pictures {
       keepPicture(this.book.id, name, blob, { scale }).catch(e => console.warn('cut-out not kept', e)); return blob;
     });
   }
-  async fill(img) {
+  async fill(img) { try { await this.#fill(img); } catch (e) { if (!this.closed) throw e; } }
+  async #fill(img) {
     const wide = (img.clientWidth || 300) * Math.min(3, devicePixelRatio || 1), url = img.dataset.crop !== undefined ? await this.crop(+img.dataset.crop, wide) : await this.asset(img.dataset.a);
     if (img.src !== url) { img.src = url; await img.decode().catch(() => { if (!img.naturalWidth) throw new Error('not decodable'); }); }
   }

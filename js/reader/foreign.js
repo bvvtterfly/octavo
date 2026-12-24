@@ -15,8 +15,8 @@ import { resolvePath, decodeXml } from '../import/zip.js';
 import { sniffImage } from '../import/images.js';
 import { decodeText } from '../import/txt.js';
 
-const CLEAN = { RETURN_DOM: true, ADD_ATTR: ['xlink:href'], FORBID_TAGS: ['style', 'form', 'input', 'button', 'select', 'textarea', 'option', 'dialog', 'marquee'], FORBID_ATTR: ['srcset', 'autofocus', 'popover', 'popovertarget'], SANITIZE_DOM: false, ALLOW_DATA_ATTR: true, ALLOWED_URI_REGEXP: /^(?!\s*(?:javascript|vbscript|data:text)\s*:)/i };
-const LOADS = ['src', 'poster', 'background', 'data', 'lowsrc', 'srcset', 'xlink:href'], BASE = `:host { all: initial; display: block; contain: layout style; isolation: isolate; color-scheme: only light; } x-html, x-body { display: block; } x-html { font: 16px/1.4 "Times New Roman", Times, serif; color: #000; background: #fff; overflow-wrap: break-word; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; } x-body { padding: 1px 0; min-height: inherit; } img, svg, video { max-width: 100%; } a[data-go] { cursor: pointer; } .org-gone { display: inline-block; padding: .3em .7em; border: 1px dashed #999; color: #555; font: italic 14px/1.4 Georgia, serif; }
+const CLEAN = { RETURN_DOM: true, ADD_ATTR: ['xlink:href', 'epub:type'], FORBID_TAGS: ['style', 'form', 'input', 'button', 'select', 'textarea', 'option', 'dialog', 'marquee'], FORBID_ATTR: ['srcset', 'autofocus', 'popover', 'popovertarget'], SANITIZE_DOM: false, ALLOW_DATA_ATTR: true, ALLOWED_URI_REGEXP: /^(?!\s*(?:javascript|vbscript|data:text)\s*:)/i };
+const LOADS = ['src', 'poster', 'background', 'data', 'lowsrc', 'srcset', 'xlink:href'], BASE = `:host { all: initial; display: block; contain: layout style; isolation: isolate; color-scheme: only light; } x-html, x-body { display: block; } x-html { font: 16px/1.4 "Times New Roman", Times, serif; color: #000; background: var(--leaf, #fff); overflow-wrap: break-word; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; } x-body { padding: 1px 0; min-height: inherit; } img, svg, video { max-width: 100%; } [data-photo] { filter: var(--photo, none); } a[data-go] { cursor: pointer; } .org-gone { display: inline-block; padding: .3em .7em; border: 1px dashed #999; color: #555; font: italic 14px/1.4 Georgia, serif; }
 ::highlight(org-saffron) { background: #f3d06b; } ::highlight(org-verdigris) { background: #a9d8c4; } ::highlight(org-madder) { background: #f0b3b0; } ::highlight(org-lapis) { background: #b3cbef; } ::highlight(org-heather) { background: #d8c0ea; } ::highlight(org-find) { background: #ffe58a; } ::highlight(org-now) { background: #ff9d3c; color: #000; } ::highlight(org-here) { background: #efe4c4; }`;
 const scoped = s => s.replace(/(^|[\s>+~,(])(html|body)(?![\w-])/gi, (m, a, t) => `${a}x-${t.toLowerCase()}`).replace(/:root(?![\w-])/gi, 'x-html:not(#_)');
 const fontUrls = src => [...src.matchAll(/url\(\s*(["']?)(.*?)\1\s*\)/g)].map(m => m[2]);
@@ -25,7 +25,7 @@ const fontUrls = src => [...src.matchAll(/url\(\s*(["']?)(.*?)\1\s*\)/g)].map(m 
 export class Foreign extends Facsimile {
   kind = 'foreign';
   constructor(host, s) {
-    super(host, s); this.format = s.doc.peek().format; this.bed.classList.add('leaves'); this.urls = new Map(); this.faces = []; this.sheets = new Map(); this.parts = [{ b0: 0, b1: this.book.blocks.length }]; this.leaves = []; this.now = -1;
+    super(host, s); this.format = s.doc.peek().format; this.bed.classList.add('leaves'); this.urls = new Map(); this.photos = new Set(); this.faces = []; this.sheets = new Map(); this.parts = [{ b0: 0, b1: this.book.blocks.length }]; this.leaves = []; this.now = -1;
     this.offs = [effect(() => { void s.marks.value; void s.hits.value; void s.hit.value; this.paint(); })]; this.grown = new ResizeObserver(l => this.#grew(l));
   }
   async open(fit, stage = () => {}) {
@@ -39,10 +39,10 @@ export class Foreign extends Facsimile {
   #local(u, base) {
     u = (u || '').trim(); if (/^data:(image\/|font\/|application\/(x-)?font)/i.test(u)) return u; if (!u || /^([a-z][\w+.-]*:|\/\/)/i.test(u) || !this.pub) return null;
     let p = resolvePath(base, u.split(/[?#]/)[0]); p = p && (this.pub.zip.find(p) || this.pub.zip.find(safe(p))); if (!p) return null; if (this.urls.has(p)) return this.urls.get(p);
-    const b = this.pub.zip.bytes(p), d = b && sniffImage(b, p), type = d ? d.type : { mp3: 'audio/mpeg', m4a: 'audio/mp4', ogg: 'audio/ogg', mp4: 'video/mp4', webm: 'video/webm' }[p.split('.').pop().toLowerCase()]; const url = b && type ? URL.createObjectURL(new Blob([b], { type })) : null; this.urls.set(p, url); return url;
+    const b = this.pub.zip.bytes(p), d = b && sniffImage(b, p), type = d ? d.type : { mp3: 'audio/mpeg', m4a: 'audio/mp4', ogg: 'audio/ogg', mp4: 'video/mp4', webm: 'video/webm' }[p.split('.').pop().toLowerCase()]; const url = b && type ? URL.createObjectURL(new Blob([b], { type })) : null; this.urls.set(p, url); if (type === 'image/jpeg') this.photos.add(url); return url;
   }
   #css(text, base, depth = 0) {
-    let out = ''; text = text.replace(/<!--|-->/g, '').replace(/@import\s+(?:url\()?\s*["']?([^"')\s;]+)["']?\s*\)?[^;]*;/g, (m, u) => { const p = this.pub && depth < 4 && resolvePath(base, u), t = p && this.pub.zip.text(p); if (t) out += this.#css(t, p, depth + 1); return ''; }).replace(/@(charset|namespace)[^;]+;/g, '');
+    let out = ''; text = text.replace(/<!--|-->/g, '').replace(/@import\s+(?:url\()?\s*["']?([^"')\s;]+)["']?\s*\)?[^;]*;/g, (m, u) => { const p = this.pub && depth < 4 && resolvePath(base, u), t = p && this.pub.zip.text(p); if (t) out += this.#css(t, p, depth + 1); return ''; }).replace(/@(charset|namespace)[^;]+;/g, '').replace(/\[\s*([a-z][\w-]*)\|([a-z][\w-]*)/gi, '[$1\\:$2').replace(/(^|[\s,>+~(}])[a-z*][\w-]*\|(?=[a-z*])/gi, '$1');       // [epub|type] is an ordinary attribute here
     let sheet; try { sheet = new CSSStyleSheet(); sheet.replaceSync(text); } catch { return out; }
     const fix = v => v.replace(/url\(\s*(["']?)(.*?)\1\s*\)/g, (m, q, u) => { const l = this.#local(u, base); return l ? `url("${l}")` : 'url("data:,")'; }).replace(/(-webkit-)?image-set\([^;]*/g, 'none').replace(/([\d.]+)rem\b/g, (m, n) => `calc(${n} * var(--rem, 16px))`).replace(/([\d.]+)d?vh\b/g, '$1cqh').replace(/([\d.]+)d?vw\b/g, '$1cqw');
     const take = rules => { for (const r of rules) {
@@ -72,7 +72,7 @@ export class Foreign extends Facsimile {
       if (e.hasAttribute('style') && /url\(|image-set|expression/i.test(e.getAttribute('style'))) e.setAttribute('style', e.getAttribute('style').replace(/url\(\s*(["']?)(.*?)\1\s*\)/g, (m, q, u) => { const l = this.#local(u, base); return l ? `url(${l})` : 'none'; }).replace(/(-webkit-)?image-set\([^;]*/g, 'none'));
       if (e.namespaceURI === 'http://www.w3.org/2000/svg' && e.localName !== 'a' && e.hasAttribute('href')) { const v = e.getAttribute('href'), l = v.startsWith('#') ? v : this.#local(v, base); if (l) e.setAttribute('href', l); else e.removeAttribute('href'); }
       if (e.localName === 'a' || e.localName === 'area') { const h = e.getAttribute('href') || e.getAttribute('xlink:href'); e.removeAttribute('target'); if (!h) continue; if (/^(https?|mailto):/i.test(h)) { e.setAttribute('target', '_blank'); e.setAttribute('rel', 'noopener noreferrer'); } else { e.removeAttribute('href'); if (!/^[a-z][\w+.-]*:/i.test(h)) { e.dataset.go = h; e.tabIndex = 0; e.setAttribute('role', 'link'); } } }
-      if (e.localName === 'img') e.setAttribute('decoding', 'async');
+      if (this.photos.size && ['src', 'href', 'xlink:href'].some(a => this.photos.has(e.getAttribute(a)))) e.setAttribute('data-photo', ''); if (e.localName === 'img') e.setAttribute('decoding', 'async');
     }
     return [...box.childNodes];
   }
@@ -81,6 +81,7 @@ export class Foreign extends Facsimile {
     const h = document.createElement('x-html'), b = document.createElement('x-body'), html = doc.documentElement, body = doc.body || doc.querySelector('body'), st = document.createElement('style'), own = document.createElement('style'); own.textContent = BASE; this.rem = 16; st.textContent = css();
     for (const [to, src] of [[h, html], [b, body]]) for (const a of ['class', 'id', 'dir', 'lang', 'style']) { const v = src && src.getAttribute(a); if (v && !(a === 'style' && /url\(|image-set/i.test(v))) to.setAttribute(a, v); } for (const [a, p] of [['bgcolor', 'background'], ['text', 'color']]) { const v = body && body.getAttribute(a); if (v && /^#?\w+$/.test(v)) b.style[p] = v; }
     h.style.setProperty('--rem', this.rem + 'px'); b.append(...this.#tame(body, base)); h.append(b); l.root.replaceChildren(own, st, h); l.page = b;
+    for (const e of [h, b]) { const c = getComputedStyle(e); if (c.backgroundColor === 'rgb(255, 255, 255)' && c.backgroundImage === 'none') e.style.background = 'var(--leaf, #fff)'; }
   }
 
   /* ---------- EPUB: the files of the book one below the other, as far as they are near the window ---------- */
@@ -127,7 +128,7 @@ export class Foreign extends Facsimile {
   }
   async #word(l, bytes, stage) {
     stage('Setting the pages as Word would'); const W = await import('../../vendor/docx-preview.js'), doc = await W.parseAsync(new Blob([bytes]), { trimXmlDeclaration: true }), nodes = await W.renderDocument(doc, { className: 'docx', inWrapper: true, ignoreLastRenderedPageBreak: false, renderAltChunks: false, renderChanges: true, experimental: false });
-    const h = document.createElement('x-html'), b = document.createElement('x-body'), own = document.createElement('style'), over = document.createElement('style'), styles = []; own.textContent = BASE; over.textContent = 'x-html { background: none; } .docx-wrapper { background: none !important; padding: 0 !important; } .docx-wrapper > section.docx { width: 612pt; padding: 72pt; box-sizing: border-box; background: #fff; margin: 0 auto 14px !important; box-shadow: 0 1px 5px rgb(0 0 0 / .3) !important; } ins { text-decoration: underline; color: #1a5; } del { color: #b33; }';
+    const h = document.createElement('x-html'), b = document.createElement('x-body'), own = document.createElement('style'), over = document.createElement('style'), styles = []; own.textContent = BASE; over.textContent = 'x-html { background: none; } .docx-wrapper { background: none !important; padding: 0 !important; } .docx-wrapper > section.docx { width: 612pt; padding: 72pt; box-sizing: border-box; background: var(--leaf, #fff); margin: 0 auto 14px !important; box-shadow: 0 1px 5px rgb(0 0 0 / .3) !important; } ins { text-decoration: underline; color: #1a5; } del { color: #b33; }';
     for (const n of nodes) { if (n.nodeName === 'STYLE') { const s = document.createElement('style'); s.textContent = n.textContent.replace(/@font-face\s*\{[^}]*\}/g, m => { const r = new CSSStyleSheet(); try { r.replaceSync(m); this.#face(r.cssRules[0].style, ''); } catch { /* not a font */ } return ''; }).replace(/url\(\s*["']?(?!blob:|data:image)[^)]*\)/g, 'none'); styles.push(s); } else if (n.nodeType === 1) b.append(this.#harmless(n)); }
     h.append(b); l.root.replaceChildren(own, ...styles, over, h); l.page = b; l.sized = Math.max(320, ...[...b.querySelectorAll('section.docx')].map(s => s.offsetWidth)) + 2; l.el.style.width = l.sized + 'px';
   }
@@ -136,7 +137,13 @@ export class Foreign extends Facsimile {
 
   /* ---------- size ---------- */
   #fitted(l) { const w = this.box.clientWidth, f = this.fit.peek(), own = l.size ? l.size[0] : l.sized || 0; if (typeof f === 'number') return f; const z = own ? Math.min((w - (w < 700 ? 0 : 24)) / own, l.size ? 2 : 1.35) : 1; return f === 'page' && l.size ? Math.min(z, this.box.clientHeight / l.size[1]) : z; }
-  #size(l) { l.z = Math.max(this.least, Math.min(this.most, this.#fitted(l))); l.el.style.zoom = l.z; l.h = l.el.offsetHeight; }
+  /** Word pages with narrow margins, for small screens: the lines stay as they are, only the white around them goes. */
+  #trim(l) {
+    const f = this.fit.peek(), on = f === 'text' || (typeof f === 'number' && !!l.trimmed); if (this.format !== 'docx' || !l.page || !!l.trimmed === on) return; l.trimmed = on; const list = [...l.page.querySelectorAll('section.docx')];
+    for (const s of list) { if (!on) { for (const k of ['width', 'paddingLeft', 'paddingRight']) s.style[k] = s.was[k]; continue; } const c = getComputedStyle(s), pad = parseFloat(c.paddingLeft) + parseFloat(c.paddingRight); s.was = { width: s.style.width, paddingLeft: s.style.paddingLeft, paddingRight: s.style.paddingRight }; if (pad > 44) { s.style.width = s.offsetWidth - pad + 44 + 'px'; s.style.paddingLeft = s.style.paddingRight = '22px'; } }
+    l.el.style.width = ''; l.sized = Math.max(320, ...list.map(s => s.offsetWidth)) + 2; l.el.style.width = l.sized + 'px';
+  }
+  #size(l) { this.#trim(l); l.z = Math.max(this.least, Math.min(this.most, this.#fitted(l))); l.el.style.zoom = l.z; l.h = l.el.offsetHeight; }
   get sized() { return !!(this.leaves[0] && (this.leaves[0].size || this.leaves[0].sized)); }
   refit() { for (const l of this.leaves) this.#size(l); const l = this.#under(this.h * .3); if (l) this.zoom.value = l.z; }
   scale(z) { if (!this.ready) return; this.fitTo(Math.max(this.least, Math.min(this.most, z))); }

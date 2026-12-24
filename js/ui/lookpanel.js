@@ -7,6 +7,7 @@ import { FACES } from '../data/fonts.js';
 import { TYPE, LAYOUT, ALIGN, HEADS, QUOTES, TURNS, PROGRESS, PAGENO, PAGES, TEXTURES, FRAMES, OPENINGS, DROPS, DIVIDERS, DENSITY, PRESETS } from '../data/looks.js';
 import { faceOf, stack, contrast, dress, isDark } from '../reader/look.js';
 import { computed } from './h.js';
+import { addFaces, FONT_FILES } from './faces.js';
 import { patch } from '../store/library.js';
 
 const pick = (o, keys) => Object.fromEntries(keys.map(k => [k, o[k]]));
@@ -14,7 +15,7 @@ const LAY = ['flow', 'width', 'mx', 'my', 'turn', 'progress', 'pageno'];
 const matches = (a, b) => Object.keys(b).every(k => JSON.stringify(a[k]) === JSON.stringify(b[k]));
 
 /** The look of one document: the general settings, with its own on top. */
-export const lookOf = doc => computed(() => { const o = (doc.value && doc.value.look) || {}, p = o.page ? { ...page.value, ...o.page } : pageNow.value; return { type: { ...type.value, ...o.type }, layout: { ...layout.value, ...o.layout }, page: dark.value && !isDark(p.paper) ? night.value : p }; });
+export const lookOf = doc => computed(() => { void faces.list.value; const o = (doc.value && doc.value.look) || {}, p = o.page ? { ...page.value, ...o.page } : pageNow.value; return { type: { ...type.value, ...o.type }, layout: { ...layout.value, ...o.layout }, page: dark.value && !isDark(p.paper) ? night.value : p }; });
 
 /** Where changes go: to the general settings, or to this one document if it has a look of its own. */
 export function writer(session) {
@@ -52,11 +53,12 @@ export function PresetTab({ w }) {
 /* ---------- type ---------- */
 const KINDS = [['serif', 'Serif'], ['sans', 'Sans'], ['display', 'Titles'], ['mine', 'Mine']];
 export function FacePicker({ value, onPick, kinds = ['serif', 'sans', 'mine'], sample = 'Rag' }) {
-  const all = [...FACES, ...faces.list.value.map(f => faceOf(f.id)).filter(Boolean)], cur = all.find(f => f.id === value) || faceOf(value), [kind, setKind] = useState(faces.find(value) ? 'mine' : cur.kind), list = all.filter(f => kind === 'mine' ? faces.find(f.id) : f.kind === kind && !faces.find(f.id)), ref = useRef();
+  const all = [...FACES, ...faces.list.value.map(f => faceOf(f.id)).filter(Boolean)], cur = all.find(f => f.id === value) || faceOf(value), [kind, setKind] = useState(faces.find(value) ? 'mine' : cur.kind), [busy, setBusy] = useState(false), file = useRef(), list = all.filter(f => kind === 'mine' ? faces.find(f.id) : f.kind === kind && !faces.find(f.id)), ref = useRef();
   useEffect(() => { const b = ref.current && ref.current.querySelector('.on'); if (b) b.scrollIntoView({ inline: 'center', block: 'nearest' }); }, [kind]);
+  const take = async fs => { if (!fs.length) return; setBusy(true); const r = await addFaces(fs).catch(e => ({ added: [], failed: [e.message] })); setBusy(false); if (r.failed.length) toast(r.failed.join(' '), { kind: 'bad', ms: 9000 }); const f = r.added.find(f => f.kind !== 'arabic'); if (f) onPick(f.id); else if (r.added.length) toast(`“${r.added[0].name}” is ready for Arabic and Persian texts.`); };
   return html`<div class="faces">${kinds.length > 1 && html`<div class="chips" role="tablist" aria-label="Kinds of type">${KINDS.filter(k => kinds.includes(k[0])).map(([k, l]) => html`<button type="button" role="tab" aria-selected=${k === kind} class=${cx('chip', k === kind && 'on')} onClick=${() => setKind(k)}>${l}</button>`)}</div>`}
-    <div class="face-row" ref=${ref} role="radiogroup" aria-label="Typeface">${list.map(f => html`<button type="button" role="radio" aria-checked=${f.id === value} class=${cx('face', f.id === value && 'on')} onClick=${() => onPick(f.id)}><span class="face-sample" style=${`font-family:${stack(f)};font-size:${30 * Math.max(.8, Math.min(1.2, (.462 / f.xh) ** .72))}px`}>${f.kind === 'arabic' ? 'کتاب' : sample}</span><span class="face-name">${f.name}</span></button>`)}${kind === 'mine' && !list.length && html`<p class="quiet">Fonts you add under Preferences appear here.</p>`}</div>
-    ${cur.note && html`<p class="face-note">${cur.note}</p>`}</div>`;
+    <div class="face-row" ref=${ref} role="radiogroup" aria-label="Typeface">${list.map(f => html`<button type="button" role="radio" aria-checked=${f.id === value} class=${cx('face', f.id === value && 'on')} onClick=${() => onPick(f.id)}><span class="face-sample" style=${`font-family:${stack(f)};font-size:${30 * Math.max(.8, Math.min(1.2, (.462 / f.xh) ** .72))}px`}>${f.kind === 'arabic' ? 'کتاب' : sample}</span><span class="face-name">${f.name}</span></button>`)}${kind === 'mine' && html`<button type="button" class="face add" disabled=${busy} onClick=${() => file.current.click()}><span class="face-sample"><${Icon} name=${busy ? 'refresh' : 'plus'} size="26" /></span><span class="face-name">${busy ? 'Reading …' : 'Add a font'}</span></button><input type="file" accept=${FONT_FILES} multiple hidden ref=${file} onChange=${e => { const fs = [...e.target.files]; e.target.value = ''; take(fs); }} />`}</div>${kind === 'mine' && !list.length && html`<p class="face-note">A .ttf, .otf, .woff or .woff2 file from this device. Regular, italic and bold can be chosen together.</p>`}
+    ${cur.note && (kind !== 'mine' || list.length > 0) && html`<p class="face-note">${cur.note}</p>`}</div>`;
 }
 export function TypeTab({ w, peek, session }) {
   const t = w.type.value, set = w.type.set, script = session && session.book ? session.book.script : 'latn', f = script === 'arab' ? faceOf(t.arab) : faceOf(t.face), s = (k, more) => html`<${Slider} value=${t[k]} base=${TYPE[k]} onInput=${v => set({ [k]: v })} peek=${peek} ...${more} />`;
