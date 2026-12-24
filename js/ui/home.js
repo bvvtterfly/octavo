@@ -4,11 +4,11 @@ import { Icon, Emblem } from './icons.js';
 import { Btn, IconBtn, Menu, toast } from './parts.js';
 import { ui, go, openBook, cols, type, pageNow, room } from './state.js';
 import { Cover, coverOf } from './covers.js';
-import { Details, docMenu, progressText, timeLeft, colTree } from './details.js';
+import { Details, docMenu, progressText, stateText, timeLeft, colTree } from './details.js';
 import { pickFiles, PasteSheet } from './importer.js';
 import { Starters } from './starters.js';
 import { dress, stack, faceOf } from '../reader/look.js';
-import { shelfDocs, statusOf, docs, doc } from '../store/library.js';
+import { shelfDocs, statusOf, docs, doc, usable } from '../store/library.js';
 import { live } from '../store/marks.js';
 import { secondsOn, dayOf, streak } from '../store/sessions.js';
 
@@ -17,7 +17,7 @@ const today = () => new Date().toLocaleDateString('en-GB', { weekday: 'long', da
 const recent = l => [...l].sort((a, b) => (b.openedAt || b.addedAt) - (a.openedAt || a.addedAt));
 
 export function Home() {
-  const all = shelfDocs.value, ready = all.filter(d => !d.state), open = recent(ready.filter(d => statusOf(d) === 'reading')), fresh = [...ready.filter(d => statusOf(d) === 'new')].sort((a, b) => b.addedAt - a.addedAt), hero = open[0] || fresh[0] || recent(ready)[0], fav = ready.filter(d => d.fav).sort((a, b) => b.fav - a.fav), done = ready.filter(d => d.finishedAt).sort((a, b) => b.finishedAt - a.finishedAt), broken = all.filter(d => d.state === 'failed');
+  const all = shelfDocs.value, ready = all.filter(usable), open = recent(ready.filter(d => statusOf(d) === 'reading')), fresh = [...ready.filter(d => statusOf(d) === 'new')].sort((a, b) => b.addedAt - a.addedAt), hero = open[0] || fresh[0] || recent(ready)[0], fav = ready.filter(d => d.fav).sort((a, b) => b.fav - a.fav), done = ready.filter(d => d.finishedAt).sort((a, b) => b.finishedAt - a.finishedAt), broken = all.filter(d => d.state === 'failed');
   const [about, setAbout] = useState(null), [menu, setMenu] = useState(null), [paste, setPaste] = useState(false), more = (d, e) => setMenu({ d, at: e.currentTarget.getBoundingClientRect() }), secs = secondsOn.value.get(dayOf()) || 0;
   const words = open.length > 1 ? `${open.length === 2 ? 'Two books are' : open.length < 10 ? ['', '', '', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'][open.length] + ' books are' : `${open.length} books are`} open` : hero ? (open.length ? 'One book is open' : 'Something new to begin') : 'The shelves are still empty';
   return html`<div class="home"><header class="greeting"><p class="date">${today()}</p><h1>${greeting()}</h1><p class="state">${words}${secs > 59 ? `, ${span(secs)} read today` : ''}${streak.value > 2 ? `, ${streak.value} days in a row` : ''}.</p></header>
@@ -51,7 +51,7 @@ export function Row({ title, list, more, all }) {
 export function Item({ d, more, picked, pick }) {
   const wait = useRef(), held = useRef(false), down = e => { if (e.pointerType === 'mouse' || !more) return; held.current = false; const t = e.currentTarget; wait.current = setTimeout(() => { held.current = true; more(d, { currentTarget: t }); }, 480); }, stop = () => clearTimeout(wait.current);
   return html`<article class=${cx('item', picked && 'picked')} role="listitem"><button type="button" class="item-go" aria-pressed=${pick ? !!picked : undefined} aria-label=${`${d.title}${d.author ? ', ' + d.author : ''}, ${progressText(d)}`} onPointerDown=${down} onPointerUp=${stop} onPointerMove=${e => { if (Math.abs(e.movementX) + Math.abs(e.movementY) > 6) stop(); }} onPointerCancel=${stop} onContextMenu=${e => { e.preventDefault(); if (!held.current && more) more(d, e); }} onClick=${() => { if (held.current) { held.current = false; return; } if (pick) pick(d); else if (d.state === 'failed') more && more(d, { currentTarget: document.activeElement }); else openBook(d.id); }}><${Cover} d=${d} ribbon />${d.state === 'failed' && html`<span class="flag"><${Icon} name="warn" size="18" /></span>`}${picked !== undefined && html`<span class="pick-dot">${picked && html`<${Icon} name="check" size="16" />`}</span>`}</button>
-    <div class="item-text"><h3 dir="auto">${d.title}</h3><p>${d.author || ''}</p><p class="item-state">${d.fav ? html`<${Icon} name="star" size="13" full />` : null}${progressText(d)}</p></div>${more && !pick && html`<${IconBtn} icon="more" size="18" label=${`Options for ${d.title}`} cls="item-more" onClick=${e => more(d, e)} />`}</article>`;
+    <div class="item-text"><h3 dir="auto">${d.title}</h3><p>${d.author || ''}</p><p class="item-state">${d.fav ? html`<${Icon} name="star" size="13" full />` : null}${stateText(d)}</p></div>${more && !pick && html`<${IconBtn} icon="more" size="18" label=${`Options for ${d.title}`} cls="item-more" onClick=${e => more(d, e)} />`}</article>`;
 }
 /** A collection, shown as the few books lying on top. */
 export function Stack({ col }) { const l = recent(shelfDocs.value.filter(d => (d.cols || []).includes(col.id))), sub = cols.list.value.filter(c => c.parent === col.id).length; return html`<button type="button" class="stack-card" onClick=${() => go('shelf-' + col.id)}><span class="fan" data-n=${Math.min(3, l.length)}>${l.slice(0, 3).reverse().map(d => html`<span><${Cover} d=${d} /></span>`)}${!l.length && html`<${Icon} name="folder" size="34" />`}</span><strong>${col.name}</strong><small>${[plural(l.length, 'document'), sub && plural(sub, 'folder')].filter(Boolean).join(', ')}</small></button>`; }

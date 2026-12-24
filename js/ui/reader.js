@@ -12,7 +12,8 @@ import { copyText } from '../store/host.js';
 import { Session } from '../reader/session.js';
 import { dress } from '../reader/look.js';
 import { quiet } from '../reader/surface.js';
-import { docs, shelfDocs, patch, statusOf, reread } from '../store/library.js';
+import { docs, shelfDocs, patch, statusOf, reread, usable } from '../store/library.js';
+import { pickFiles } from './importer.js';
 import { COLOURS, COLOUR_NAMES, highlightsOf, editMark } from '../store/marks.js';
 import { secondsFor, pace } from '../store/sessions.js';
 
@@ -30,7 +31,7 @@ export function Reader({ id }) {
 function Slow({ text }) { const [late, set] = useState(false); useEffect(() => { const t = setTimeout(() => set(true), 450); return () => clearTimeout(t); }, []); return late ? html`<div class="sheet-fold" aria-hidden="true"><i></i><i></i></div><p role="status">${text} …</p>` : null; }
 function Trouble({ s, d }) {
   const t = s.trouble.value, [busy, setBusy] = useState(false); const again = async () => { setBusy(true); try { await reread(s.id); s.state.value = 'opening'; s.trouble.value = null; s.open(); } catch (e) { toast(e.message, { kind: 'bad' }); setBusy(false); } };
-  return html`<${Icon} name="warn" size="34" /><h1>${t.gone ? 'Not in the library' : 'This document could not be opened'}</h1><p>${t.text}</p><div class="row center">${!t.gone && html`<${Btn} kind="primary" busy=${busy} icon="refresh" onClick=${again}>Read the file again<//>`}<${Btn} onClick=${() => go(before.value === 'home' ? 'home' : before.value)}>Back<//></div>`;
+  return html`<${Icon} name="warn" size="34" /><h1>${t.gone ? 'Not in the library' : 'This document could not be opened'}</h1><p>${t.text}</p><div class="row center">${t.absent ? html`<${Btn} kind="primary" icon="plus" onClick=${() => pickFiles({ then: ids => { if (!ids.includes(s.id)) { if (ids.length) toast('That is a different file. It was added to the library as a document of its own.'); return; } s.trouble.value = null; s.state.value = 'opening'; s.open(); } })}>Choose the file …<//>` : !t.gone && html`<${Btn} kind="primary" busy=${busy} icon="refresh" onClick=${again}>${d && d.state === 'away' ? 'Try again' : 'Read the file again'}<//>`}<${Btn} onClick=${() => go(before.value === 'home' ? 'home' : before.value)}>Back<//></div>`;
 }
 
 /* ---------- the room ---------- */
@@ -215,7 +216,7 @@ function End({ s, shut, leave = () => go(before.value.startsWith('book') ? 'home
     <div class="end-row">${done ? html`<${Btn} icon="refresh" onClick=${() => { patch(s.id, { finishedAt: undefined }); shut && shut(); s.jump({ b: 0, o: 0 }, { flash: false, quietly: true }); }}>Read it again<//>` : html`<${Btn} kind="primary" icon="check" onClick=${() => patch(s.id, { finishedAt: Date.now() })}>Mark as finished<//>`}<${Btn} icon="books" onClick=${leave}>To the library<//>${next && html`<${Btn} icon="next" onClick=${() => { shut && shut(); openBook(next.id); }}>Next: ${next.title.length > 40 ? next.title.slice(0, 38) + '…' : next.title}<//>`}</div></div>`;
 }
 /** What comes next: the following unread document of the same collection, in the order it was added. */
-function nextOf(d) { if (!d || !(d.cols || []).length) return null; const l = shelfDocs.value.filter(x => !x.state && (x.cols || []).some(c => d.cols.includes(c))).sort((a, b) => a.addedAt - b.addedAt), i = l.findIndex(x => x.id === d.id); return l.slice(i + 1).find(x => statusOf(x) !== 'finished') || null; }
+function nextOf(d) { if (!d || !(d.cols || []).length) return null; const l = shelfDocs.value.filter(x => usable(x) && (x.cols || []).some(c => d.cols.includes(c))).sort((a, b) => a.addedAt - b.addedAt), i = l.findIndex(x => x.id === d.id); return l.slice(i + 1).find(x => statusOf(x) !== 'finished') || null; }
 
 const KEYS = [['← →', 'Turn the page'], ['Space, Page down', 'Onwards'], ['[ and ]', 'Previous and next chapter'], ['Home, End', 'Beginning and end'], ['c', 'Contents'], ['n', 'Highlights and notes'], ['a', 'Appearance'], ['/', 'Search in the document'], ['b', 'Bookmark'], ['g', 'Go to page'], ['+ and −', 'Larger and smaller type'], ['o', 'Original document'], ['v', 'Side by side'], ['l', 'Lights on or off'], ['f', 'Full screen'], ['Alt ←', 'Back to where you were'], ['Esc', 'Close, or show and hide the bars']];
 export const Keys = ({ onClose }) => html`<${Sheet} title="Keyboard shortcuts" onClose=${onClose}><dl class="keys">${KEYS.map(([k, t]) => html`<div><dt>${k.split(/(, | and )/).map(x => /^(, | and )$/.test(x) ? x : html`<kbd>${x}</kbd>`)}</dt><dd>${t}</dd></div>`)}</dl><//>`;

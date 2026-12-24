@@ -5,18 +5,21 @@ import { IconBtn, Btn, Sheet, Field, ask, toast } from './parts.js';
 import { openBook, route, go } from './state.js';
 import { importFiles, jobs, dismissJob, onPassword, doc } from '../store/library.js';
 import { ACCEPT } from '../import/index.js';
+import { openBackup } from '../store/backup.js';
+import { offerRestore } from './safekeeping.js';
 
 onPassword((name, wrong) => ask({ title: wrong ? 'That was not the password' : 'This PDF is locked', text: `“${name}” can only be opened with its password. It is kept on this device only.`, field: 'Password', secret: true, yes: 'Open' }));
 
 /* ---------- ways in ---------- */
 let input = null; export const adding = { value: false };
 /** Opens the file chooser. Must be called from a press of the reader. */
-export function pickFiles({ cols } = {}) {
-  if (!input) { input = document.createElement('input'); input.type = 'file'; input.multiple = true; input.accept = ACCEPT; input.className = 'file-input'; input.style.cssText = 'position:fixed;left:-99px;width:1px;height:1px;opacity:0'; input.tabIndex = -1; input.setAttribute('aria-hidden', 'true'); document.body.append(input); input.addEventListener('change', () => { const l = [...input.files], c = input.cols; input.value = ''; take(l, { cols: c }); }); }
-  input.cols = cols; input.click();
+export function pickFiles({ cols, then } = {}) {
+  if (!input) { input = document.createElement('input'); input.type = 'file'; input.multiple = true; input.accept = ACCEPT; input.className = 'file-input'; input.style.cssText = 'position:fixed;left:-99px;width:1px;height:1px;opacity:0'; input.tabIndex = -1; input.setAttribute('aria-hidden', 'true'); document.body.append(input); input.addEventListener('change', () => { const l = [...input.files], c = input.cols, f = input.then; input.value = ''; take(l, { cols: c }).then(ids => f && f(ids)); }); }
+  input.cols = cols; input.then = then; input.click();
 }
 export async function take(files, opts) {
   const l = [...files].filter(f => f && (f.size > 0 || f.bytes)); if (!l.length) { if (files.length) toast('That file is empty.', { kind: 'bad' }); return []; }
+  for (const f of l) if (/\.zip$/i.test(f.name || '')) { const b = await openBackup(f).catch(e => { toast(e.message, { kind: 'bad' }); return null; }); if (b) { offerRestore(b); l.splice(l.indexOf(f), 1); if (!l.length) return []; break; } }
   const ids = await importFiles(l, opts); if (ids.length > 1) toast(`${ids.length} documents are in the library`, route.peek().at === 'library' ? {} : { action: 'Show', run: () => go('library') }); return ids;
 }
 /** Files, links to files and pasted text may be dropped anywhere. */

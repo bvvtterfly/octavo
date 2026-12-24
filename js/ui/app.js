@@ -1,5 +1,5 @@
 /* The house around the books: walls, doors, and the way from one room to the next. */
-import { html, cx, render, effect, useRef, useLayoutEffect, useEffect, useState, useErrorBoundary } from './h.js';
+import { html, cx, render, effect, computed, useRef, useLayoutEffect, useEffect, useState, useErrorBoundary } from './h.js';
 import { Icon, Emblem } from './icons.js';
 import { IconBtn, Voices, Btn, toast } from './parts.js';
 import { ui, route, go, room, dark, toggleLights } from './state.js';
@@ -12,7 +12,9 @@ import { Preferences } from './preferences.js';
 import { Reader } from './reader.js';
 import { DropZone, Jobs, pickFiles } from './importer.js';
 import { wearFaces } from './faces.js';
-import { startMirror, mirror } from '../store/sync.js';
+import { startMirror, mirror, onFonts } from '../store/sync.js';
+import { Safekeeping } from './safekeeping.js';
+import { facility } from '../store/host.js';
 import { db, openStorage, askToPersist } from '../store/db.js';
 import { loadPrefs, flushPrefs } from '../store/prefs.js';
 import { loadLibrary, docs } from '../store/library.js';
@@ -43,15 +45,15 @@ function Fallen({ error, again }) {
 }
 function App() {
   const [error, reset] = useErrorBoundary(e => { console.error(e); }), r = route.value;
-  useEffect(() => { const d = r.at === 'book' && docs.value.get(r.id); document.title = d ? `${d.title} – Octavo` : 'Octavo'; }, [r.at, r.id]);
+  useEffect(() => { const d = r.at === 'book' && docs.value.get(r.id); if (d && d.into) { go('book-' + d.into); return; } document.title = d ? `${d.title} – Octavo` : 'Octavo'; }, [r.at, r.id]);
   if (error) return html`<${Fallen} error=${error} again=${reset} /><${Voices} />`;
-  return html`${r.at === 'book' ? html`<${Reader} key=${r.id} id=${r.id} />` : html`<${Shell} r=${r} />`}<${Jobs} /><${DropZone} /><${Voices} />`;
+  return html`${r.at === 'book' ? html`<${Reader} key=${r.id} id=${r.id} />` : html`<${Shell} r=${r} />`}<${Jobs} /><${Safekeeping} /><${DropZone} /><${Voices} />`;
 }
 
 /* ---------- opening the door ---------- */
 export async function boot(root) {
   effect(dressHouse); const kept = await openStorage(); await loadPrefs(); await Promise.all([loadLibrary(), loadMarks(), loadSessions(), wearFaces()]);
-  root.textContent = ''; render(html`<${App} />`, root); if (kept) askToPersist(); startMirror().catch(e => console.warn('No account storage', e));
-  const save = () => { if (document.hidden) { flushPrefs(); mirror.push(); } }; document.addEventListener('visibilitychange', save); addEventListener('pagehide', () => flushPrefs());
+  root.textContent = ''; render(html`<${App} />`, root); if (kept) askToPersist(); onFonts(wearFaces); startMirror({ wanted: computed(() => ui.value.sync !== false), keepFiles: computed(() => ui.value.files !== false) }).catch(e => console.warn('No account storage', e)); facility('downloads', 1);
+  const save = () => { if (document.hidden) { mirror.push(); flushPrefs(); } }; document.addEventListener('visibilitychange', save); addEventListener('pagehide', () => flushPrefs());
   addEventListener('unhandledrejection', e => { if (e.reason && e.reason.name === 'StorageError') toast(e.reason.message, { kind: 'bad', ms: 9000 }); });
 }

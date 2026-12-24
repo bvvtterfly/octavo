@@ -7,7 +7,7 @@ import { docs, shelfDocs } from '../store/library.js';
 import { sessions, totals, streak, pace, dayOf } from '../store/sessions.js';
 import { Title, Row } from './home.js';
 
-const DAY = 864e5, noon = t => new Date(t).setHours(12, 0, 0, 0), say = (t, o) => new Date(t).toLocaleDateString('en-GB', o), RANGES = [['days', 'Two weeks'], ['weeks', 'Three months'], ['months', 'A year']], GOALS = [0, 10, 15, 20, 30, 45, 60, 90, 120];
+const DAY = 864e5, noon = t => new Date(t).setHours(12, 0, 0, 0), say = (t, o) => new Date(t).toLocaleDateString('en-GB', o), RANGES = [['days', 'Two weeks'], ['weeks', 'Three months'], ['months', 'A year']]; export const GOALS = [0, 10, 15, 20, 30, 45, 60, 90, 120];
 /** The columns of the chart: one per day, week or month. */
 function buckets(range) {
   const now = noon(Date.now()), out = [];

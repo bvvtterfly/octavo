@@ -74,6 +74,8 @@ class Idb {
   write(plan) { return this.tx(Object.keys(plan), 'readwrite', s => { for (const [n, v] of Object.entries(plan)) { if (Array.isArray(v)) for (const x of v) s(n).put(x); else for (const k of v.del || []) s(n).delete(k); } }); }
   /** Reads a record, lets fn change it, writes it back, without another tab slipping in between. */
   change(store, key, fn) { return this.tx(store, 'readwrite', async s => { const v = await done(s().get(key)); const n = fn(v); if (n) s().put(n); return n; }); }
+  /** The same for several records in one go. fn(record, key) returns the new record, or nothing to leave it. Returns the new ones. */
+  changeAll(store, keys, fn) { return this.tx(store, 'readwrite', async s => { const out = []; for (const k of keys) { const n = fn(await done(s().get(k)), k); if (n) { s().put(n); out.push(n); } } return out; }); }
 }
 
 class Memory {
@@ -90,6 +92,7 @@ class Memory {
   async del(s, ...ks) { for (const k of ks) this.#m.get(s).delete(k); }
   async write(plan) { for (const [n, v] of Object.entries(plan)) { if (Array.isArray(v)) await this.put(n, ...v); else await this.del(n, ...(v.del || [])); } }
   async change(s, k, fn) { const n = fn(this.#copy(this.#m.get(s).get(k))); if (n) await this.put(s, n); return n; }
+  async changeAll(s, keys, fn) { const out = []; for (const k of keys) { const n = await this.change(s, k, v => fn(v, k)); if (n) out.push(n); } return out; }
 }
 
 export let db = new Idb();

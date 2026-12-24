@@ -12,7 +12,7 @@ function keep(key, value, t) {
   timers.set(key, setTimeout(() => { timers.delete(key); db.put('kv', { k: key, v: value, t }).then(() => tell('kv', key), e => console.warn('Setting not saved', key, e)); }, 250));
 }
 /** Writes anything still waiting. Called when the page is hidden. */
-export function flushPrefs() { for (const [k, timer] of timers) { clearTimeout(timer); const p = all.get(k); if (p) db.put('kv', { k, v: p.s.peek(), t: p.t }).then(() => tell('kv', k), () => {}); } timers.clear(); }
+export function flushPrefs() { const l = [...timers]; timers.clear(); return Promise.all(l.map(([k, timer]) => { clearTimeout(timer); const p = all.get(k); return p && db.put('kv', { k, v: p.s.peek(), t: p.t }).then(() => tell('kv', k), () => {}); })); }
 
 /** A signal holding an object of settings. `set({ part })` merges, `reset()` returns to the defaults. */
 export function setting(key, defaults, { early = false } = {}) {
