@@ -8,7 +8,7 @@ const JOINED = /[\u0600-\u08ff\ufb50-\ufeff\u0900-\u0dff\u0e00-\u0eff]/;
 function inline(book, h) {
   if (!h.includes('<')) return h;
   return h
-    .replace(/<i class="pg" data-p="(\d+)"><\/i>/g, (m, p) => { const g = book.pages[p]; return `<i class="pg" data-p="${p}" data-l="${escA(String(g ? g.n : ''))}"></i>`; })
+    .replace(/<i class="pg" data-p="(\d+)"><\/i>/g, (m, p, at) => { const g = book.pages[p]; return `<i class="pg${h.slice(0, at).replace(/<[^>]*>/g, '').trim() ? '' : ' top'}" data-p="${p}" data-l="${escA(String(g ? g.n : ''))}"></i>`; })
     .replace(/<a class="nr" data-n="([^"]+)"><\/a>/g, (m, n) => { const x = book.notes[n], l = x ? x.n : '*'; return `<a class="nr" data-n="${n}" data-l="${escA(String(l))}" role="button" tabindex="0" aria-label="Note ${escA(String(l))}"></a>`; })
     .replace(/<a class="cr"/g, '<a class="cr" role="link" tabindex="0"')
     .replace(/<a href="/g, '<a target="_blank" rel="noopener noreferrer" href="');
@@ -37,8 +37,8 @@ export function blockHtml(book, i) {
     case 'li': tag = 'div'; cls.push('d' + Math.min(5, b.l || 0)); if (b.c) cls.push('more'); if (b.m) more += ` data-m="${escA(b.m)}"`; more += ' role="listitem"'; if (/^[\d(]/.test(b.m || '') && b.m.length > 3) cls.push('wide'); break;
     case 'toc': tag = 'div'; cls.push('d' + Math.min(5, b.l || 0)); break;
     case 'bib': if (b.m) more += ` data-m="${escA(b.m)}"`; break;
-    case 'cap': tag = 'div'; if (p && (p.k === 'fig' || p.k === 'table')) cls.push('under'); break;
-    case 'pre': tag = 'pre'; break;
+    case 'cap': tag = 'div'; if (book.len(i) > 150) cls.push('long'); if (p && (p.k === 'fig' || p.k === 'table')) cls.push('under'); break;
+    case 'pre': tag = 'pre'; more += ` style="--cols:${Math.max(24, ...book.text(i).split('\n').map(l => l.replace(/\t/g, '    ').length))}"`; break;
     case 'math': tag = 'div'; break;
     case 'table': tag = 'div'; inner = `<div class="sideways" tabindex="0">${h}</div>`; break;
     case 'hr': tag = 'div'; cls.push(b.sym ? 'mark' : 'gap'); more += ' role="separator"'; inner = h; break;

@@ -4,6 +4,7 @@ import { ImportError } from './epub.js';
 import { Cancelled } from './pdf/engine.js';
 import { Zip } from './zip.js';
 import { textOf } from './inline.js';
+import { settleLang } from './lang.js';
 export { ImportError, Cancelled };
 
 /** Raised when a reader improves enough that old extractions are worth redoing. */
@@ -78,7 +79,8 @@ export async function readDocument(file, opts = {}) {
   }
   if (opts.signal && opts.signal.aborted) throw new Cancelled();
   const text = r.blocks.reduce((n, b) => n + textOf(b.h).length, 0), words = countWords(r.blocks);
-  return { format, parser: PARSER[format], ...r, chars: text, words };
+  let sample = ''; for (const b of r.blocks) { if (sample.length > 40000) break; if (['p', 'quote', 'li', 'verse', 'bib', 'note'].includes(b.k)) sample += ' ' + textOf(b.h); }
+  const lang = settleLang(r.lang || (r.meta && r.meta.lang) || '', sample); return { format, parser: PARSER[format], ...r, lang, chars: text, words };
 }
 
 export function countWords(blocks) {

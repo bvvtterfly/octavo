@@ -1,5 +1,6 @@
 /* Plain text: finds the encoding, undoes hard line breaks without touching verse, and recognises headings, quotations,
  * lists, notes and the conventions of Project Gutenberg files. */
+import { guessLang } from './lang.js';
 import { I, B, render, textOf } from './inline.js';
 import { finish } from './finish.js';
 import { hyphenJoin, Vocabulary } from './pdf/words.js';
@@ -106,5 +107,3 @@ export async function readTxt(bytes, { name = '', progress = () => {} } = {}) {
   const count = tally({ read, marks, hidden: 0 }, done); count.aside = aside.reduce((n, a) => n + a.n, 0); count.missing -= count.aside; progress(1);
   return { meta: { ...meta, title: meta.title || name.replace(/\.\w+$/, '').replace(/_+/g, ' '), lang }, ...done, assets: new Map(), cover: null, rtl, lang, aside, report: { count, encoding: enc.encoding, guessed: !!enc.guessed, wrapped } };
 }
-const WORDS = { en: /\b(the|and|of|that|with)\b/gi, fr: /\b(les|des|est|une|dans|que)\b/gi, de: /\b(der|die|und|nicht|ist|ein)\b/gi, es: /\b(los|una|que|del|por|las)\b/gi, it: /\b(che|della|gli|sono|per|una)\b/gi, nl: /\b(het|een|van|niet|zijn)\b/gi, pt: /\b(não|uma|dos|que|com|para)\b/gi };
-export function guessLang(s) { let best = '', top = 4; for (const k in WORDS) { const n = (s.match(WORDS[k]) || []).length; if (n > top) { top = n; best = k; } } return best; }

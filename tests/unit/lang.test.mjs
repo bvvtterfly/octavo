@@ -1,0 +1,15 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { guessLang, settleLang } from '../../js/import/lang.js';
+const T = {
+  en: 'It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife. However little known the feelings or views of such a man may be on his first entering a neighbourhood.',
+  fr: 'Longtemps, je me suis couché de bonne heure. Parfois, à peine ma bougie éteinte, mes yeux se fermaient si vite que je n’avais pas le temps de me dire: Je m’endors. Et, une demi-heure après, la pensée qu’il était temps de chercher le sommeil m’éveillait.',
+  de: 'Als Gregor Samsa eines Morgens aus unruhigen Träumen erwachte, fand er sich in seinem Bett zu einem ungeheueren Ungeziefer verwandelt. Er lag auf seinem panzerartig harten Rücken und sah, wenn er den Kopf ein wenig hob, seinen gewölbten, braunen Bauch.',
+  es: 'En un lugar de la Mancha, de cuyo nombre no quiero acordarme, no ha mucho tiempo que vivía un hidalgo de los de lanza en astillero, adarga antigua, rocín flaco y galgo corredor. Una olla de algo más vaca que carnero, salpicón las más noches.',
+  it: 'Nel mezzo del cammin di nostra vita mi ritrovai per una selva oscura, ché la diritta via era smarrita. Ahi quanto a dir qual era è cosa dura esta selva selvaggia e aspra e forte che nel pensier rinova la paura! Tant’è amara che poco è più morte.',
+  pt: 'Alguma coisa me diz que não devo contar a minha vida, mas a vontade é mais forte do que o receio. Uma noite destas, vindo da cidade para o Engenho Novo, encontrei no trem da Central um rapaz aqui do bairro, que eu conheço de vista e de chapéu.',
+  nl: 'Ik ben makelaar in koffie, en woon op de Lauriergracht. Het is mijn gewoonte niet, romans te schrijven, of zulke dingen, en het heeft dan ook lang geduurd, voor ik er toe overging een paar riem papier extra te bestellen, en het werk aan te vangen.',
+  la: 'Gallia est omnis divisa in partes tres, quarum unam incolunt Belgae, aliam Aquitani, tertiam qui ipsorum lingua Celtae, nostra Galli appellantur. Hi omnes lingua, institutis, legibus inter se differunt. Gallos ab Aquitanis Garumna flumen, a Belgis Matrona et Sequana dividit, et quod non sunt ad eos.',
+  ru: 'Все счастливые семьи похожи друг на друга, каждая несчастливая семья несчастлива по-своему. Все смешалось в доме Облонских. Жена узнала, что муж был в связи с бывшею в их доме француженкою-гувернанткой, и объявила мужу, что не может жить с ним в одном доме.',
+  fa: 'ای نام تو بهترین سرآغاز بی نام تو نامه کی کنم باز ای یاد تو مونس روانم جز نام تو نیست بر زبانم چه گویم', ar: 'بسم الله الرحمن الرحيم الحمد لله رب العالمين الرحمن الرحيم مالك يوم الدين إياك نعبد وإياك نستعين',
+};
+test('the language is told from the words', () => { for (const k in T) assert.equal(guessLang(T[k]), k); });
+test('a wrong claim is overruled, a right one kept with its region', () => { assert.equal(settleLang('en-US', (T.fr + ' ').repeat(6)), 'fr'); assert.equal(settleLang('en-GB', (T.en + ' ').repeat(6)), 'en-GB'); assert.equal(settleLang('', T.de), 'de'); assert.equal(settleLang('en', 'Zu kurz.'), 'en'); });
