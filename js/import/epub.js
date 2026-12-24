@@ -6,7 +6,7 @@ import { Walker, solid } from './walk.js';
 import { findNotes, noteHtml } from './notes.js';
 import { finish } from './finish.js';
 import { sniffImage } from './images.js';
-import { textOf } from './inline.js';
+import { textOf, lost } from './inline.js';
 
 export class ImportError extends Error { constructor(code, message) { super(message); this.name = 'ImportError'; this.code = code; } }
 
@@ -110,11 +110,11 @@ export async function readEpub(bytes, { progress = () => {} } = {}) {
   for (const [id, n] of found.list) { cur = n.f; walker.css = n.f.css; walker.count = n.inflow ? noteCount : counted; const lead = new Set(n.lead || []); const back = new Set([...found.back, ...lead]); notes.set(id, { ...n, html: noteHtml(walker, n, { ...host, back, want: new Set() }) }); }
   walker.count = counted;
 
-  const done = finish(walker.blocks, { entries, notes, pages, title: pub.meta.title }), sample = done.blocks.slice(0, 400).map(b => textOf(b.h)).join(' ').slice(0, 20000);
+  const done = finish(walker.blocks, { entries, notes, pages, title: pub.meta.title, files: files.map(f => f.path) }), sample = done.blocks.slice(0, 400).map(b => textOf(b.h)).join(' ').slice(0, 20000);
   let cover = pub.cover ? addAsset(pub.cover) : null; if (!cover) { const f = done.blocks.slice(0, 3).find(b => b.k === 'fig' && b.a); if (f && f.ht > f.w) cover = assets.get(f.a); }
   const count = tally(counted, done);
   progress(1);
-  return { meta: pub.meta, ...done, assets, cover: cover ? cover.id : null, rtl: pub.rtl || isRtl(pub.meta.lang, sample), lang: pub.meta.lang, aside: walker.aside, report: { count, media: walker.media || 0, fixed: pub.fixed, gone: done.blocks.filter(b => b.t === 'gone').length } };
+  return { meta: pub.meta, ...done, assets, cover: cover ? cover.id : null, rtl: pub.rtl || isRtl(pub.meta.lang, sample), lang: pub.meta.lang, aside: walker.aside, report: { count, media: walker.media || 0, fixed: pub.fixed, gone: lost(done.blocks) } };
 }
 
 /** Where every character read has gone. `missing` should be 0. */

@@ -61,7 +61,7 @@ export function finish(raw, opts = {}) {
   let toc = [];
   for (const e of entries) { const t = at.get(e.to) || at.get((e.to || '').split('#')[0] + '#'); if (t && e.t) toc.push({ t: e.t.replace(/\s+/g, ' ').trim(), l: e.l, b: t.b, o: t.o }); else if (e.t && toc.length) toc.push({ t: e.t, l: e.l, b: toc.at(-1).b, o: toc.at(-1).o }); }
   if (toc.length < 2) { const own = contentsFromHeadings(blocks); if (own.length > toc.length) toc = own; }
-  return { blocks, toc, notes, pages };
+  return { blocks, toc, notes, pages, ...(opts.files ? { files: opts.files.map(f => ({ f, ...at.get(f + '#') })).filter(f => f.b !== undefined) } : {}) };       // where each file of an EPUB begins, for the view of the original
 }
 
 /** Empty paragraphs: scene breaks if rare, a bad habit of the converter if everywhere. */

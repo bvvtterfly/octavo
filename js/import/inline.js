@@ -7,9 +7,12 @@ export const escA = s => esc(s).replace(/"/g, '&quot;');
 export const plain = h => h.replace(/<sup>.*?<\/sup>/g, '').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 export const textOf = h => h.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 
+/** How many pictures are missing from the file, standing alone or in a line. */
+export const lost = blocks => blocks.reduce((n, b) => n + (b.t === 'gone' ? 1 : 0) + (b.h ? b.h.split('<i class="lost"').length - 1 : 0), 0);
+
 /**
  * Runs: { s, f, u, to, lang } text · { br } line break · { pg } start of a printed page · { ref, mark } note reference
- *       { img, alt, w, h } · { raw, t } finished markup with its text · { id } an anchor somebody links to
+ *       { img, alt, w, h } · { gone, alt } a picture the file does not contain · { raw, t } finished markup with its text · { id } an anchor somebody links to
  * verse: lines become <span class="ln iN">. Returns { h, len, ids: [{ id, o }], pages: [{ i, o }] }.
  */
 export function render(runs, { verse = false } = {}) {
@@ -27,9 +30,11 @@ export function render(runs, { verse = false } = {}) {
     }
     if (r.ref !== undefined) { h += `<a class="nr" data-n="${escA(r.ref)}"></a>`; i++; continue; }
     if (r.img !== undefined) { h += `<img data-a="${escA(r.img)}" alt="${escA(r.alt || '')}"${r.w ? ` width="${r.w}" height="${r.h}"` : ''}>`; i++; continue; }
+    if (r.gone !== undefined) { h += `<i class="lost" data-t="${escA(r.alt || 'picture')}"></i>`; i++; continue; }
     if (r.raw !== undefined) { h += r.raw; o += r.t.length; i++; continue; }
     let j = i, s = ''; const mix = x => x.s !== undefined && x.f === r.f && x.u === r.u && x.to === r.to && x.lang === r.lang;
     while (j < runs.length && mix(runs[j])) s += runs[j++].s;
+    if (j === i) { s = r.s || ''; j++; }      // a run of an unknown kind must never hold up the rest
     i = j; if (!s) continue;
     const on = TAGS.filter(([f]) => r.f & f).map(([, t]) => t);
     let a = '', z = '';

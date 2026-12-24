@@ -1,14 +1,14 @@
 /* Word documents. WordprocessingML is rewritten as clean HTML that says what each paragraph is, and the shared walker
  * does the rest, so notes, verse, lists and tables behave exactly as in the other formats. */
 import { Zip, resolvePath } from './zip.js';
-import { parseXml, all, breather, isRtl } from './markup.js';
+import { parseXml, all, one, breather, isRtl } from './markup.js';
 import { Styles } from './style.js';
 import { Walker, solid, marker } from './walk.js';
 import { findNotes, noteHtml } from './notes.js';
 import { finish } from './finish.js';
 import { sniffImage } from './images.js';
 import { ImportError, tally, textFromHtml } from './epub.js';
-import { esc, escA, textOf } from './inline.js';
+import { esc, escA, textOf, lost } from './inline.js';
 import { omml } from './omml.js';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main', W2 = 'http://purl.oclc.org/ooxml/wordprocessingml/main', R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -115,7 +115,7 @@ export async function readDocx(bytes, { name = '', progress = () => {} } = {}) {
     };
     const picture = d => {
       let o = ''; const pr = all(d, 'docPr')[0], alt = (pr && (pr.getAttribute('descr') || pr.getAttribute('title')) || '').replace(/\s+/g, ' ');
-      for (const b of [...all(d, 'blip').map(x => rid(x, 'embed') || rid(x, 'link')), ...all(d, 'imagedata').map(x => rid(x, 'id'))]) { const r = ctx.rels.get(b); if (r) o += `<img src="${escA(r.out ? r.target : 'part:' + resolvePath(ctx.path, r.target))}" alt="${escA(alt)}">`; }
+      for (const b of [...all(d, 'blip').map(x => rid(x, 'embed') || rid(x, 'link') || (one(x, 'svgBlip') && rid(one(x, 'svgBlip'), 'embed'))), ...all(d, 'imagedata').map(x => rid(x, 'id'))]) { const r = ctx.rels.get(b); if (r) o += `<img src="${escA(r.out ? r.target : 'part:' + resolvePath(ctx.path, r.target))}" alt="${escA(alt)}">`; }
       if (!o && (all(d, 'chart').length || all(d, 'relIds').length)) { state.charts++; o = `<img src="part:none" alt="${escA((all(d, 'chart').length ? 'A chart' : 'A diagram') + ' drawn by Word' + (alt ? ': ' + alt : '') + '. It appears in the original view.')}">`; }
       for (const t of all(d, 'txbxContent')) if (!t.parentElement.closest || !hasAncestor(t.parentElement, 'txbxContent', d)) ctx.boxes.push(t);
       return o;
@@ -187,7 +187,7 @@ export async function readDocx(bytes, { name = '', progress = () => {} } = {}) {
   progress(1);
   return {
     meta: { title: (tb ? textOf(tb.h) : title && !/^(document|untitled|microsoft)/i.test(title) ? title : name.replace(/\.\w+$/, '').replace(/[_]+/g, ' ') || (h1 ? textOf(h1.h) : '')).replace(/\s+/g, ' ').trim(), author: prop('creator'), lang, year: (prop('created') || '').slice(0, 4), about: textFromHtml(prop('description')).slice(0, 3000), subjects: prop('keywords') ? prop('keywords').split(/[,;]\s*/).slice(0, 10) : [] },
-    ...done, assets, cover: null, rtl: isRtl(lang, sample) || all(doc, 'bidi').length > 0.5 * all(doc, 'p').length, lang, aside: [...aside, ...walker.aside], report: { count: tally(walker.count, done), media: state.charts, gone: done.blocks.filter(b => b.t === 'gone').length, deletions: state.del },
+    ...done, assets, cover: null, rtl: isRtl(lang, sample) || all(doc, 'bidi').length > 0.5 * all(doc, 'p').length, lang, aside: [...aside, ...walker.aside], report: { count: tally(walker.count, done), media: state.charts, gone: lost(done.blocks), deletions: state.del },
   };
 }
 const hasAncestor = (e, n, stop) => { for (let x = e; x && x !== stop; x = x.parentElement) if (x.localName === n) return true; return false; };

@@ -90,13 +90,14 @@ export class Flow extends Surface {
   }
   /** Characters currently on the screen, for counting the words read. */
   span() { const top = this.#edge(), low = top + this.h, l = [...this.column.querySelectorAll('.chunk > .b')], a = firstBlock(l, r => r.bottom <= top + 2), z = firstBlock(l, r => r.bottom <= low - 2); if (!a || !z) return null; const oa = firstChar(a, q => q.bottom <= top + 2), oz = z.getBoundingClientRect().bottom <= low ? z.textContent.length : firstChar(z, q => q.bottom <= low); return [this.book.abs({ b: +a.dataset.i, o: oa }), this.book.abs({ b: +z.dataset.i, o: oz })]; }
+  /** Brings a place into view, clear of whatever lies over the top of the page. It stays the place until one moves on. */
   goTo(p, { where = 'top', flash = false, soft = false } = {}) {
-    if (!this.look) return; const b = Math.max(0, Math.min(this.book.blocks.length - 1, p.b)), c = this.chunks[this.book.chunkOf(b)], want = where === 'top' ? this.inset : where === 'heading' ? Math.max(this.inset, this.h * .06) : this.h * .3, y0 = this.box.scrollTop; this.pin = null;
+    if (!this.look) return; const b = Math.max(0, Math.min(this.book.blocks.length - 1, p.b)), c = this.chunks[this.book.chunkOf(b)], roof = Math.max(this.inset, this.hooks.roof ? this.hooks.roof() : 0), want = where === 'top' ? roof : where === 'middle' ? this.h * .3 : Math.max(roof, this.book.blocks[b].k === 'h' ? Math.min(150, this.h * .2) : this.h * .06), y0 = this.box.scrollTop, start = !b && !p.o; this.pin = null;
     if (!c.on) { this.#tops(); this.box.scrollTop = c.y; this.#hold(() => this.#on(c)); this.#tops(); this.box.scrollTop = c.y; }
     const aim = () => { const e = this.blockEl(b); if (!e) return 0; const r = p.o ? charRect(e, p.o) : e.textContent ? charRect(e, 0) : e.getBoundingClientRect(); return r.top - this.#edge() - want; };
-    for (let i = 0; i < 4; i++) { const d = aim(); if (Math.abs(d) < 1 && i) break; this.box.scrollTop += d; this.#window(); }
-    const y1 = this.box.scrollTop; if (soft && !quiet() && Math.abs(y1 - y0) < this.h * 1.6) { this.box.scrollTop = y0; this.box.scrollTo({ top: y1, behavior: 'smooth' }); } else if (Math.abs(y1 - y0) > 4 && !quiet()) this.column.animate([{ opacity: .25 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' });
-    if (flash) this.flash(b); this.last = null; this.hooks.moved(this.place());
+    for (let i = 0; i < 4; i++) { const d = start ? -this.box.scrollTop : aim(); if (Math.abs(d) < 1 && i) break; this.box.scrollTop += d; this.#window(); }
+    const y1 = this.box.scrollTop, y = want + aim(); if (soft && !quiet() && Math.abs(y1 - y0) < this.h * 1.6) { this.box.scrollTop = y0; this.box.scrollTo({ top: y1, behavior: 'smooth' }); } else if (Math.abs(y1 - y0) > 4 && !quiet()) this.column.animate([{ opacity: .25 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' });
+    if (flash) this.flash(b); this.last = null; this.pin = { b, o: p.o || 0, y }; this.own = y1; this.hooks.moved(this.place());
   }
   step(dir) { this.pin = null; const d = Math.max(this.h * .5, this.h - this.m.line * 2 - this.inset); this.box.scrollBy({ top: dir * d, behavior: quiet() ? 'auto' : 'smooth' }); if (dir > 0 && this.box.scrollTop + this.h >= this.box.scrollHeight - 4) this.hooks.edge(1); if (dir < 0 && this.box.scrollTop <= 1) this.hooks.edge(-1); }
   next() { this.step(1); }

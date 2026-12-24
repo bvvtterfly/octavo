@@ -42,27 +42,33 @@ export class Session {
       this.start = at || (d.pos && d.pos.b < book.blocks.length ? d.pos : { b: 0, o: 0 }); this.track = new Tracker(this.id, book.chars / Math.max(1, book.words));
       this.leave = () => this.#journal(); addEventListener('pagehide', this.leave); this.hide = () => { if (document.hidden) this.#journal(); }; document.addEventListener('visibilitychange', this.hide);
       patch(this.id, { openedAt: Date.now() }, { touch: false }).catch(() => {}); this.#paint(true); this.offs.push(effect(() => { void this.marks.value; void this.hits.value; void this.hit.value; untracked(() => this.#paint()); }));
-      this.state.value = 'ready';
+      this.pick = () => { clearTimeout(this.picking); this.picking = setTimeout(() => { if (!this.surface || this.closed || this.holdSel) return; const s = this.selected(); if (!s && !this.sel.peek()) return; this.sel.value = s; }, 180); }; document.addEventListener('selectionchange', this.pick); this.state.value = 'ready';
     } catch (e) { console.error(e); this.trouble.value = { text: e.message, gone: e.gone, absent: e.absent }; this.state.value = 'trouble'; }
   }
   /** Shows the book in an element, and keeps it dressed as the settings say. */
   mount(stage) {
     this.host = stage; const off = effect(() => { const l = this.look.value; untracked(() => this.#dress(l)); });
-    const pick = () => { clearTimeout(this.picking); this.picking = setTimeout(() => { if (!this.surface || this.closed || this.holdSel) return; const s = this.surface.selection(); if (!s && !this.sel.peek()) return; this.sel.value = s; }, 180); }; document.addEventListener('selectionchange', pick);
-    return () => { off(); document.removeEventListener('selectionchange', pick); clearTimeout(this.picking); if (this.surface) { this.surface.destroy(); this.surface = null; } this.host = null; };
+    return () => { off(); if (this.surface && this.surface !== this.view) { this.surface.destroy(); this.surface = null; } this.host = null; };
   }
+  /** The original takes the place of the page: contents, search, bookmarks and reading time go on as before. */
+  adopt(view) {
+    view.hooks = { ...view.hooks, moved: p => this.#moved(p), settled: p => this.#settled(p) }; this.view = this.surface = view; view.goTo(this.start); this.#moved(view.place()); view.focus();
+    return () => { if (this.surface !== view) return; if (!view.dead) this.#moved(view.place()); this.start = this.place.peek(); this.surface = null; };
+  }
+  /** What is selected, on the page or in the original. */
+  selected() { return (this.surface && this.surface.selection()) || (this.view && this.view !== this.surface && this.view.selection()) || null; }
   async #dress(l) {
     const t = l.type, faces = [t.face, t.heads, t.weight, t.arab].join(), turn = this.turning = (this.turning || 0) + 1; if (faces !== this.faces) { await fontsReady(t, this.book.sample, this.book, this.faces ? 1200 : 2500); if (turn !== this.turning || !this.host || this.closed) return; this.faces = faces; }
     if (this.surface && (this.surface.kind === 'pages') !== (l.layout.flow === 'pages')) { this.start = this.surface.place(); this.surface.destroy(); this.surface = null; }
     if (this.surface) { if (this.frame) return; this.frame = requestAnimationFrame(() => { this.frame = 0; if (this.surface && !this.closed) { this.surface.layout(this.look.peek()); this.#moved(this.surface.place()); } }); return; }
     const S = l.layout.flow === 'pages' ? Pager : Flow; this.surface = new S(this.host, this.book, {
-      spans: b => this.spans.get(b), picture: i => this.pics.fill(i), moved: p => this.#moved(p), settled: p => this.#settled(p), tap: e => this.tapped && this.tapped(e), act: (k, d, e) => this.act && this.act(k, d, e), edge: d => this.onEdge(d), counted: n => { this.pages.value = n; },
+      spans: b => this.spans.get(b), picture: i => this.pics.fill(i), moved: p => this.#moved(p), settled: p => this.#settled(p), tap: e => this.tapped && this.tapped(e), act: (k, d, e) => this.act && this.act(k, d, e), edge: d => this.onEdge(d), roof: () => this.roof ? this.roof() : 0, counted: n => { this.pages.value = n; },
     });
     this.surface.layout(l); this.surface.goTo(this.start); this.host.dataset.ready = '1'; if (this.onShown) this.onShown(this.surface);
   }
   async close() {
     if (this.closed) return; this.closed = true; const s = this.surface; if (this.book) { if (s) { this.place.value = s.place(); } this.#journal(); await this.#save(); await patch(this.id, { peek: peekAt(this.book, this.place.peek()) }, { touch: false }).catch(() => {}); } if (this.track) this.track.stop(true);
-    for (const f of this.offs) f(); removeEventListener('pagehide', this.leave); document.removeEventListener('visibilitychange', this.hide); if (this.pics) this.pics.close(); this.letSleep();
+    for (const f of this.offs) f(); removeEventListener('pagehide', this.leave); clearTimeout(this.picking); document.removeEventListener('selectionchange', this.pick); document.removeEventListener('visibilitychange', this.hide); if (this.pics) this.pics.close(); this.letSleep();
   }
 
   /* ---------- the place ---------- */
@@ -74,6 +80,7 @@ export class Session {
 
   /** Goes somewhere and remembers where one came from. */
   jump(p, { flash = true, quietly = false, where = 'heading' } = {}) { if (!this.surface) { this.start = p; return; } const here = this.surface.place(); if (!this.surface.visible(p) && !quietly) this.trail.value = [...this.trail.peek().slice(-9), { b: here.b, o: here.o, at: here.at }]; this.surface.goTo(p, { flash, where, soft: true }); this.#settled(this.surface.place()); }
+  leaveTrail() { const h = this.surface && this.surface.place(); if (h) this.trail.value = [...this.trail.peek().slice(-9), { b: h.b, o: h.o, at: h.at }]; }
   back() { const l = this.trail.peek(), p = l.at(-1); if (!p) return; this.trail.value = l.slice(0, -1); this.surface.goTo(p, {}); this.#settled(this.surface.place()); }
   toFrac(f) { const b = this.book, at = f >= 1 ? b.chars - 2 : f * (b.chars - 1), p = b.posAt(at); this.surface.goTo({ b: p.b, o: p.o }, { where: 'top' }); }
   part() { return this.book.partAt(this.place.value.at + 1); }

@@ -8,7 +8,7 @@ import { settleLang } from './lang.js';
 export { ImportError, Cancelled };
 
 /** Raised when a reader improves enough that old extractions are worth redoing. */
-export const PARSER = { pdf: 1, epub: 1, docx: 1, html: 1, txt: 1 };
+export const PARSER = { pdf: 1, epub: 2, docx: 1, html: 1, txt: 1 };
 export const FORMATS = { pdf: 'PDF', epub: 'EPUB', docx: 'Word', html: 'Web page', txt: 'Text' };
 export const ACCEPT = '.pdf,.epub,.docx,.docm,.html,.htm,.xhtml,.txt,.text,.md,.markdown,.zip,application/pdf,application/epub+zip,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/html,text/plain,text/markdown';
 

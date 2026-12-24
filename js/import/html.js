@@ -7,7 +7,7 @@ import { finish } from './finish.js';
 import { decodeXml } from './zip.js';
 import { dataAsset, svgBytes, tally } from './epub.js';
 import { sniffImage } from './images.js';
-import { textOf } from './inline.js';
+import { textOf, lost } from './inline.js';
 
 const words = el => ' ' + ((el.getAttribute('class') || '') + ' ' + (el.id || '')).toLowerCase().replace(/[_-]+/g, ' ') + ' ';
 const JUNK = /\s(nav|navbar|navigation|menu|sidebar|side ?bar|breadcrumbs?|footer|masthead|cookies?|consent|banner|advert(isement)?s?|ads?|promo|sponsored|share|sharing|social|related|recommended|more stories|newsletter|subscribe|signup|sign up|paywall|popup|modal|comments?|disqus|toolbar|print ?only|skip ?link|mw editsection|editsection|mw jump link|noprint|navbox|toc ?toggle|pagination|pager|widget|login|search ?form)\s/;
@@ -77,6 +77,6 @@ export async function readHtml(bytes, { name = '', progress = () => {} } = {}) {
   progress(1);
   return {
     meta: { title: clean || name.replace(/\.\w+$/, ''), author: (author || q('meta[name=author]') || q('meta[property="article:author"]').replace(/^https?:.*/, '') || q('[rel=author]') || (by ? textOf(by.h).replace(/^by\s+/i, '').split(/[·|\n]/)[0].trim() : '')).slice(0, 160), lang, publisher: site, year: (/\b(1[5-9]|20)\d\d\b/.exec(q('meta[property="article:published_time"]') || ld.datePublished || q('meta[name=citation_publication_date]') || q('meta[name=citation_date]') || q('meta[name="dc.date" i]') || q('meta[name="dcterms.date" i]') || q('meta[name=date]') || '') || [''])[0], about: q('meta[name=description]').slice(0, 1500), url: /^https?:/.test(base) ? base : '' },
-    ...done, assets, cover: null, rtl: isRtl(lang, sample) || /rtl/i.test(doc.documentElement.getAttribute('dir') || body.getAttribute('dir') || ''), lang, aside, report: { count, media: walker.media || 0, gone: done.blocks.filter(b => b.t === 'gone').length },
+    ...done, assets, cover: null, rtl: isRtl(lang, sample) || /rtl/i.test(doc.documentElement.getAttribute('dir') || body.getAttribute('dir') || ''), lang, aside, report: { count, media: walker.media || 0, gone: lost(done.blocks) },
   };
 }

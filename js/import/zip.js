@@ -1,5 +1,5 @@
 /* Reads single files out of a zip on demand, so a book full of pictures is never unpacked all at once. */
-import { unzipSync } from '../../vendor/fflate.js';
+import { unzipSync, gunzipSync } from '../../vendor/fflate.js';
 
 export class Zip {
   constructor(u8) {
@@ -11,7 +11,8 @@ export class Zip {
     if (!n) return null; const p = n.replace(/^\/+/, ''); let d = p; try { d = decodeURIComponent(p); } catch { /* literal percent sign */ }
     return this.names.get(p) || this.names.get(d) || this.names.get(d.toLowerCase()) || this.names.get(d.normalize('NFC')) || this.names.get(d.normalize('NFD')) || null;
   }
-  bytes(n) { const r = this.find(n); return r ? unzipSync(this.u8, { filter: f => f.name === r })[r] : null; }
+  /** A file of the archive; drawings that are packed once more (.svgz) come unpacked. */
+  bytes(n) { const r = this.find(n), b = r ? unzipSync(this.u8, { filter: f => f.name === r })[r] : null; return b && b[0] === 0x1f && b[1] === 0x8b && /\.svgz$/i.test(r) ? gunzipSync(b) : b; }
   text(n) { const b = this.bytes(n); return b ? decodeXml(b) : null; }
 }
 
