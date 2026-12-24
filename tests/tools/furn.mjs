@@ -1,0 +1,14 @@
+import { readAll } from './pdfnode.mjs';
+import { segmentPage } from '../../js/import/pdf/lines.js';
+import { findFurniture } from '../../js/import/pdf/furniture.js';
+const [f, a, b] = process.argv.slice(2);
+const t0 = Date.now();
+const { raws, fonts, doc } = await readAll(f, +(a || 1), +(b || 1e9));
+const t1 = Date.now();
+const pages = raws.map(r => segmentPage(r, fonts));
+const r = findFurniture(pages, null);
+console.log(f.split('/').pop(), raws.length, 'pages', t1 - t0, 'ms read', Date.now() - t1, 'ms');
+console.log('labels', r.labels.join(' ').slice(0, 900));
+const by = {}; for (const x of r.aside) (by[x.why] ||= []).push(`${x.p + 1}:${x.s}`);
+for (const k in by) console.log(k, by[k].length, by[k].slice(0, 14).join(' | ').slice(0, 600));
+if (process.env.LEFT) console.log('tops', pages.slice(0, 400).map(p => { const g = [...p.segs].sort((a, b) => a.y - b.y); const t = g[0], u = g.at(-1); return `${p.i + 1}[${t ? t.y.toFixed(0) + ' ' + t.text.slice(0, 26) : ''} … ${u ? u.y.toFixed(0) + ' ' + u.text.slice(0, 18) : ''}]`; }).join('\n').slice(0, 9000));
