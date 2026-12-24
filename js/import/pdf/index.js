@@ -5,7 +5,7 @@ import { documentStats, layoutPages } from './layout.js';
 import { compose } from './compose.js';
 import { toBook, esc } from './html.js';
 import { Vocabulary } from './words.js';
-import { fontHealth } from './health.js';
+import { fontHealth, stuckCapitals } from './health.js';
 import { solid } from './read.js';
 import { area, median } from './geometry.js';
 
@@ -30,7 +30,7 @@ export function analyse(raws, fonts, info = {}) {
   quarantine(pages, flag, rep);
   const lay = layoutPages(pages, st, fonts), vocab = new Vocabulary();
   const res = compose(pages, st, fonts, vocab, { ...info, rtl: lay.rtl });
-  const { book, ctx, list } = toBook(res, pages, st, vocab, { ...info, labels: labels.labels, rtl: lay.rtl });
+  const { book, ctx, list } = toBook(res, pages, st, vocab, { ...info, labels: labels.labels, rtl: lay.rtl, stuck: stuckCapitals(raws, fonts) });
   insertScans(book, pages, flag);
 
   // account for every character that was read

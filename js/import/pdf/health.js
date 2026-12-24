@@ -42,3 +42,10 @@ function motley(s) {
 }
 
 const sick = p => p.bad > 0.12 || (p.letters < 0.42 && p.digits < 0.45 && p.n > 40) || (p.latin > 120 && p.latin > 0.7 * p.n * p.letters && (p.vowels < 0.24 || p.vowels > 0.68));
+
+/** Small-capital fonts in which a letter is recorded only as a capital, so that "Sayer" would read "SayeR". Returns those capitals. */
+export function stuckCapitals(raws, fonts) {
+  const low = new Set(), mid = new Map();
+  for (const r of raws) for (const it of r.items) if ((fonts.get(it.f) || {}).sc) { for (const c of it.s) if (/\p{Ll}/u.test(c)) low.add(c); for (const m of it.s.matchAll(/(?<=\p{L})\p{Lu}(?=\p{Ll}|\P{L}|$)/gu)) mid.set(m[0], (mid.get(m[0]) || 0) + 1); }
+  return low.size < 6 ? new Set() : new Set([...mid.keys()].filter(c => !low.has(c.toLowerCase())));
+}

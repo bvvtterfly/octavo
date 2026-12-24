@@ -40,6 +40,7 @@ function runsOf(p, ctx) {
       const prev = toks[k - 1];
       if (prev && prev.drop) { const w = (/^\p{L}+/u.exec(s) || [''])[0], c = prev.s.replace(/^\P{L}+/u, ''); sp = /^[AIOÀYEÓÉaio]$/.test(c) && ctx.vocab.n(w) > ctx.vocab.n(c + w); }
       first = false;
+      if (ctx.stuck.size && t.f & F.SC) { const q = lastText(), joined = !sp && q && q === runs.at(-1) && /\p{L}$/u.test(q.s); s = [...s].map((c, x, a) => ctx.stuck.has(c) && (x ? /\p{L}/u.test(a[x - 1]) : joined) ? c.toLowerCase() : c).join(''); }
       if (t.f & F.SUP) {
         const bits = s.trim().split(/\s*[,\s]\s*/).filter(Boolean);
         if (bits.length && bits.every(b => REF.test(b)) && lastText()) { bits.forEach((b, x) => { const r = { ref: b, page: l.p, y: t.y, after: x ? null : undefined }; runs.push(r); ctx.refs.push({ n: b, v: /^\d+$/.test(b) ? +b : null, p: l.p, run: r, para: p }); }); if (toks[k + 1]) toks[k + 1].spAfterRef = toks[k + 1].sp; return; }
@@ -209,6 +210,7 @@ function titlePage(paras, st, pages) {
   for (const p of firsts) {
     if (p.page > p0 + 1) break;
     if (['p', 'quote'].includes(p.kind) && p.n > 260) break;
+    if (/^\W*(contents|table of contents|abstract|فهرست( مطالب)?)\W*$/i.test(p.text)) continue;
     if ((p.kind === 'h' || p.ctr) && p.z >= 1.22 * st.z && p.n > 2 && !p.numeral && (!best || p.z > best.z * 1.05)) best = p;
   }
   if (!best || /^(contents|abstract|preface|introduction|chapter|فهرست)/i.test(best.text)) return null;
@@ -231,7 +233,7 @@ function titlePage(paras, st, pages) {
 }
 
 export function toBook(res, pages, st, vocab, info) {
-  const ctx = { vocab, refs: [], count: { hyphens: 0 } }, paras = res.paras.filter(p => p.fig || (p.lines && p.lines.length));
+  const ctx = { vocab, refs: [], count: { hyphens: 0 }, stuck: info.stuck || new Set() }, paras = res.paras.filter(p => p.fig || (p.lines && p.lines.length));
   paras.forEach(p => p.lines && p.lines.forEach(l => { l.flow = l.flow ?? (p.f.p.i + '.' + p.f.p.flows.indexOf(p.f)); }));
   for (let i = 0; i < paras.length; i++) {        // a run of large centred lines is a title page or a notice, not a run of headings
     let j = i; const like = p => p && p.kind === 'h' && p.hs < 8 && !p.numeral && p.page === paras[i].page && Math.abs(p.z - paras[i].z) < 0.3; if (!like(paras[i])) continue;

@@ -44,6 +44,8 @@ export async function openPdf(data, { password, askPassword } = {}) {
   return { doc, password: used };
 }
 
+export const closePdf = doc => { try { doc && doc.loadingTask.destroy(); } catch { /* already gone */ } };
+
 /** Reads every page into plain geometry, plus outline, labels and metadata. */
 export async function readPdf(doc, { progress = () => {}, signal } = {}) {
   const P = await pdfjs(), tagged = !!(await doc.getMarkInfo().catch(() => null)), ctx = { OPS: P.OPS, fonts: new Map(), tagged };
