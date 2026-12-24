@@ -17,7 +17,9 @@ export const night = setting('night', { ...PAGE, ...pageById('night') }, { early
 export const presets = shelf('preset'), papers = shelf('paper'), themes = shelf('theme'), cols = shelf('col'), faces = shelf('face');
 
 /* ---------- lights ---------- */
-const mq = matchMedia('(prefers-color-scheme: dark)'), device = signal(mq.matches); mq.addEventListener('change', () => { device.value = mq.matches; });
+/** What the device asks for; a page that shows this one inside itself may say so with data-theme. */
+const mq = matchMedia('(prefers-color-scheme: dark)'), wish = () => { const t = document.documentElement.dataset.theme; return t === 'dark' || t === 'light' ? t === 'dark' : mq.matches; }, device = signal(wish());
+mq.addEventListener('change', () => { device.value = wish(); }); new MutationObserver(() => { device.value = wish(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 export const dark = computed(() => ui.value.lights === 'off' || (ui.value.lights === 'device' && device.value));
 export const room = computed(() => dark.value ? 'midnight' : ui.value.room);
 /** With the lights off a light page gives way to the night page, which is kept and changed separately. */
@@ -29,8 +31,8 @@ export const toggleLights = () => ui.set({ lights: dark.peek() ? 'on' : 'off' })
 /** Moves into a room. With `dress`, the reading page and its type change to match. */
 export function enter(id, dress) { const r = roomById(id); batch(() => { ui.set({ room: r.id, tint: null, ...(ui.peek().lights === 'off' ? { lights: 'on' } : {}) }); if (dress) { page.replace(roomPage(r)); type.replace({ ...r.type, arab: type.peek().arab }); } }); }
 /** Everything that makes up the present appearance, for saving and for bringing back. */
-export const snapshot = () => ({ room: ui.peek().room, tint: ui.peek().tint, density: ui.peek().density, page: page.peek(), type: type.peek(), layout: layout.peek() });
-export function wear(t) { batch(() => { ui.set({ room: t.room, tint: t.tint || null, density: t.density || 'calm', ...(ui.peek().lights === 'off' ? { lights: 'on' } : {}) }); page.replace(t.page); type.replace(t.type); if (t.layout) layout.replace(t.layout); }); }
+export const snapshot = () => { const { room, tint, density, ornament, face } = ui.peek(); return { room, tint, density, ornament, face, page: page.peek(), type: type.peek(), layout: layout.peek() }; };
+export function wear(t) { batch(() => { ui.set({ room: t.room, tint: t.tint || null, density: t.density || 'calm', ...(t.ornament === undefined ? {} : { ornament: t.ornament }), ...(t.face === undefined ? {} : { face: t.face }), ...(ui.peek().lights === 'off' ? { lights: 'on' } : {}) }); page.replace(t.page); type.replace(t.type); if (t.layout) layout.replace(t.layout); }); }
 
 /* ---------- where we are ---------- */
 const read = () => { const h = location.hash.replace(/^#/, ''), m = /^(book|shelf)-([a-z0-9]+)$/i.exec(h); return m ? { at: m[1], id: m[2] } : { at: ['library', 'notebook', 'log', 'appearance', 'preferences'].includes(h) ? h : 'home', id: null }; };

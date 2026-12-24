@@ -93,7 +93,7 @@ export class Session {
   }
   /** The bookmark on the visible page, if there is one. */
   bookmark = computed(() => { void this.place.value; const l = this.marks.value.filter(m => m.kind === 'bm'); if (!l.length || !this.surface) return null; const s = this.surface.span(); return s ? l.find(m => m.at >= s[0] - 1 && m.at < s[1]) || null : null; });
-  async toggleBookmark() { const m = this.bookmark.peek(); if (m) { await dropMark(m.id); return { removed: m, undo: () => undropMark(m.id) }; } const p = this.surface.place(), B = this.book, t = B.text(p.b).slice(p.o); let q = t; for (let b = p.b + 1; q.length < 90 && b < Math.min(B.blocks.length, p.b + 4); b++) q += ' ' + B.text(b); return { added: await addMark({ doc: this.id, kind: 'bm', a: { b: p.b, o: p.o }, at: p.at, q: q.replace(/\s+/g, ' ').trim().slice(0, 140), pre: '', post: '' }) }; }
+  async toggleBookmark() { const m = this.bookmark.peek(); if (m) { await dropMark(m.id); return { removed: m, undo: () => undropMark(m.id) }; } const p = this.surface.place(), B = this.book, t = B.text(p.b).slice(p.o); let q = t; for (let b = p.b + 1; q.length < 90 && b < Math.min(B.blocks.length, p.b + 4); b++) q += ' ' + B.text(b); return { added: await addMark({ doc: this.id, kind: 'bm', a: { b: p.b, o: p.o }, at: p.at, q: q.replace(/\s+/g, ' ').trim().slice(0, 140), pre: '', post: '', ...B.address(p) }) }; }
 
   /* ---------- finding ---------- */
   async find(q, opts = {}) {

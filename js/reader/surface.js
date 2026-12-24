@@ -42,10 +42,12 @@ export class Surface {
   /** Sorts out what was touched. Returns true if it meant something. */
   press(e) {
     const t = e.target; if (!t.closest) return false;
-    const n = t.closest('a.nr'); if (n) { e.preventDefault(); this.hooks.act('note', { id: n.dataset.n, el: n }, e); return true; }
+    // a finger is wider than the number of a note, and a highlight of two lines has a gap in it: look a little to the side as well
+    const near = (sel, l) => { if (typeof e.clientX !== 'number' || !e.detail) return null; for (const [x, y] of l) { const q = document.elementFromPoint(e.clientX + x, e.clientY + y), m = q && q.closest(sel); if (m) return m; } return null; };
+    const n = t.closest('a.nr') || (e.pointerType !== 'mouse' && near('a.nr', [[0, -9], [0, 9], [-10, 0], [10, 0], [-8, -9], [8, -9], [0, -15]])); if (n) { e.preventDefault(); this.hooks.act('note', { id: n.dataset.n, el: n }, e); return true; }
     const c = t.closest('a.cr'); if (c) { e.preventDefault(); this.hooks.act('jump', { b: +c.dataset.b, o: +c.dataset.o || 0 }, e); return true; }
     if (t.closest('a[href]')) return true;
-    const m = t.closest('mark[data-id]'); if (m) { this.hooks.act('mark', { id: m.dataset.id, el: m }, e); return true; }
+    const m = t.closest('mark[data-id]') || near('mark[data-id]', [[0, -9], [0, 9]]); if (m) { this.hooks.act('mark', { id: m.dataset.id, el: m }, e); return true; }
     const g = t.closest('.crop'); if (g) { const b = blockOf(g); this.hooks.act('picture', { b: b ? +b.dataset.i : -1, img: g.querySelector('img') }, e); return true; }
     return false;
   }

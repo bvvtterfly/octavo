@@ -33,7 +33,7 @@ export async function reanchor(doc, book) {
     const here = m.a.b < book.blocks.length && m.kind === 'hl' ? book.slice(m.a, m.z) === m.q : true; if (here && m.kind === 'hl') continue;
     const words = m.kind === 'hl' ? m.q : m.q || ''; if (!words) continue;
     const hit = book.locate(words, m.pre || '', m.post || '', m.at || 0);
-    if (hit) await editMark(m.id, { a: hit.a, z: m.kind === 'hl' ? hit.z : undefined, at: hit.at, adrift: undefined }); else { lost++; await editMark(m.id, { adrift: true }); }
+    if (hit) await editMark(m.id, { a: hit.a, z: m.kind === 'hl' ? hit.z : undefined, at: hit.at, adrift: undefined, ...(book.address ? book.address(hit.a) : {}) }); else { lost++; await editMark(m.id, { adrift: true }); }
   }
   return lost;
 }

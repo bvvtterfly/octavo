@@ -66,3 +66,19 @@ export const pageById = id => PAGES.find(p => p.id === id) || PAGES[0];
 export const roomById = id => ROOMS.find(r => r.id === id) || ROOMS[0];
 /** The page a room proposes. */
 export const roomPage = r => ({ ...pageById(r.page), ...(r.pageMore || {}), id: r.page });
+
+/* ---------- a room of one kind, a page of another ---------- */
+const preset = id => PRESETS.find(p => p.id === id).type;
+export const PAIRS = [
+  { id: 'clean', name: 'Old walls, clean page', note: 'The Renaissance around you, and nothing but type on the page.', room: 'renaissance', page: { ...pageById('scholar'), paper: '#fdfcf8', opening: 'plain', drop: 'none', divider: 'stars', accent: '#9a2a1e' }, type: preset('general') },
+  { id: 'amber', name: 'Parchment letters at night', note: 'A dark room, a dark page, and warm letters the colour of parchment.', room: 'midnight', page: { ...pageById('candle'), ink: '#e6cf9f' }, type: { ...TYPE, face: 'caslon', size: 17.5, lh: 1.62, ind: 1.5 } },
+  { id: 'antique', name: 'Antique paper, modern letters', note: 'Laid paper with a clear contemporary face and even spacing.', room: 'modern', page: { ...pageById('antique'), drop: 'none', opening: 'rule', lead: false, divider: 'stars' }, type: { ...TYPE, face: 'sourcesans', size: 18, lh: 1.62, ind: 0, ps: .8, align: 'left', hstyle: 'bold', quote: 'rule', figs: 'lining' } },
+  { id: 'essay', name: 'The journal in Baskerville', note: 'A white review around you, and an essay on ivory paper.', room: 'journal', page: pageById('ivory'), type: { ...TYPE, face: 'baskerville', size: 18, lh: 1.6, ind: 1.4, hstyle: 'italic' } },
+];
+
+/* ---------- ready colours for the interface ---------- */
+export const TINTS = [
+  { name: 'Burgundy', bg: '#3a1418', fg: '#f0dccb', sheet: '#f6ebdd', sfg: '#3a1f1c', accent: '#b98a3e' }, { name: 'Bottle green', bg: '#16281f', fg: '#e3e0cb', sheet: '#f1eedd', sfg: '#1d2b23', accent: '#a98638' },
+  { name: 'Ink blue', bg: '#152238', fg: '#dfe3e6', sheet: '#f4f2ea', sfg: '#1b2536', accent: '#b8924b' }, { name: 'Aubergine', bg: '#271b2e', fg: '#e6dbe4', sheet: '#f3ecef', sfg: '#2d2033', accent: '#b1853f' },
+  { name: 'Stone', bg: '#dcd8cd', fg: '#2c2a26', sheet: '#f7f5ef', sfg: '#2c2a26', accent: '#7a4a2b' }, { name: 'Old rose', bg: '#ecd9d0', fg: '#40252a', sheet: '#faf1ec', sfg: '#40252a', accent: '#93394a' },
+];

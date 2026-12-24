@@ -20,7 +20,9 @@ export function MarkCard({ mark, onClose, write, cite }) {
     <label class="tag-line"><${Icon} name="tag" size="17" /><input type="text" value=${tags} placeholder="Tags, separated by commas" aria-label="Tags" onInput=${e => type(text, e.target.value)} /></label></div>`;
 }
 
-export function MarkLine({ mark: m, place, onGo, onEdit, children }) {
-  return html`<article class=${cx('mark-line', m.kind, m.c, m.s === 'ul' && 'lined')}><button type="button" class="mark-go" onClick=${onGo}>${m.kind === 'bm' ? html`<${Icon} name="ribbon" size="18" full />` : null}<q>${(m.q || '').length > 420 ? m.q.slice(0, 400).replace(/\s+\S*$/, '') + ' …' : m.q || 'A place in the text'}</q></button>${m.n && html`<p class="mark-note">${m.n}</p>`}
+/** Marks the words that were searched for. */
+export function Lit({ text, find }) { const w = (find || '').trim().split(/\s+/).filter(x => x.length > 1).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')); if (!w.length) return text; return text.split(new RegExp(`(${w.join('|')})`, 'giu')).map((t, i) => i % 2 ? html`<b class="lit">${t}</b>` : t); }
+export function MarkLine({ mark: m, place, onGo, onEdit, children, find }) {
+  return html`<article class=${cx('mark-line', m.kind, m.c, m.s === 'ul' && 'lined')}><button type="button" class="mark-go" onClick=${onGo}>${m.kind === 'bm' ? html`<${Icon} name="ribbon" size="18" full />` : null}<q dir="auto"><${Lit} find=${find} text=${(m.q || '').length > 420 && !find ? m.q.slice(0, 400).replace(/\s+\S*$/, '') + ' …' : m.q || 'A place in the text'} /></q></button>${m.n && html`<p class="mark-note" dir="auto"><${Lit} find=${find} text=${m.n} /></p>`}
     <footer><span class="mark-where">${[place, when(m.ct)].filter(Boolean).join(' · ')}${m.adrift && html`<em title="The words were not found again after the text was read anew."> · place lost</em>`}</span>${(m.tags || []).map(t => html`<span class="tag">${t}</span>`)}${children}${onEdit && m.kind !== 'bm' && html`<${IconBtn} icon="pencil" size="17" label=${m.n ? 'Edit the note' : 'Add a note'} onClick=${onEdit} />`}<${IconBtn} icon="trash" size="17" label="Remove" onClick=${() => discard(m)} /></footer></article>`;
 }

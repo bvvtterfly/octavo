@@ -14,7 +14,7 @@ import { Book } from '../reader/book.js';
 
 const SORTS = [['recent', 'Last opened'], ['added', 'Last added'], ['title', 'Title'], ['author', 'Author'], ['long', 'Length'], ['progress', 'Progress']], VIEWS = [['covers', 'Covers', 'covers'], ['spines', 'Spines on a shelf', 'spines'], ['list', 'Catalogue', 'rows']];
 const FILTERS = [['all', 'All'], ['reading', 'Being read'], ['new', 'Not yet opened'], ['finished', 'Finished'], ['fav', 'Favourites']];
-const key = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), byTitle = s => key(s).replace(/^(the|a|an|der|die|das|le|la|les|l['’]|el|los|il)\s+/, '').replace(/^[^\p{L}\p{N}]+/u, ''), surname = a => { const f = key(a).split(/;|,| and | & /)[0].trim(); return f.split(' ').at(-1) + ' ' + f; };
+export const key = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), byTitle = s => key(s).replace(/^(the|a|an|der|die|das|le|la|les|l['’]|el|los|il)\s+/, '').replace(/^[^\p{L}\p{N}]+/u, ''), surname = a => { const f = key(a).split(/;|,| and | & /)[0].trim(); return f.split(' ').at(-1) + ' ' + f; };
 export function sorted(l, by) { const c = (f, d = 1) => [...l].sort((a, b) => { const x = f(a), y = f(b); return (x < y ? -1 : x > y ? 1 : 0) * d || a.addedAt - b.addedAt; }); switch (by) { case 'added': return c(d => d.addedAt, -1); case 'title': return c(d => byTitle(d.title)); case 'author': return c(d => d.author ? surname(d.author) + ' ' + byTitle(d.title) : '\uffff'); case 'long': return c(d => d.words || 0, -1); case 'progress': return c(d => d.finishedAt ? 2 : d.frac || 0, -1); default: return c(d => d.openedAt || d.addedAt, -1); } }
 
 export function Library({ shelf }) {

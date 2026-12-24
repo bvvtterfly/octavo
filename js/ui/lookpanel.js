@@ -38,7 +38,7 @@ export function LookPanel({ session, tab, setTab, onClose }) {
 }
 
 /* ---------- presets ---------- */
-function PresetTab({ w }) {
+export function PresetTab({ w }) {
   const [menu, setMenu] = useState(null), now = { ...w.layout.value }, on = p => matches(w.type.value, p.type) && matches(now, pick(p.layout, LAY.filter(k => k in p.layout)));
   const wear = p => { w.type.replace({ ...p.type, arab: w.type.value.arab }); w.layout.set(p.layout); };
   const save = async () => { const name = await ask({ title: 'Save this typography', text: 'Type, spacing and layout as they are now.', field: 'Name', value: '', yes: 'Save' }); if (name) { await presets.put({ name: name.trim(), type: w.type.value, layout: pick(w.layout.value, LAY) }); toast(`“${name.trim()}” saved`); } };
@@ -55,12 +55,12 @@ export function FacePicker({ value, onPick, kinds = ['serif', 'sans', 'mine'], s
   const all = [...FACES, ...faces.list.value.map(f => faceOf(f.id)).filter(Boolean)], cur = all.find(f => f.id === value) || faceOf(value), [kind, setKind] = useState(faces.find(value) ? 'mine' : cur.kind), list = all.filter(f => kind === 'mine' ? faces.find(f.id) : f.kind === kind && !faces.find(f.id)), ref = useRef();
   useEffect(() => { const b = ref.current && ref.current.querySelector('.on'); if (b) b.scrollIntoView({ inline: 'center', block: 'nearest' }); }, [kind]);
   return html`<div class="faces">${kinds.length > 1 && html`<div class="chips" role="tablist" aria-label="Kinds of type">${KINDS.filter(k => kinds.includes(k[0])).map(([k, l]) => html`<button type="button" role="tab" aria-selected=${k === kind} class=${cx('chip', k === kind && 'on')} onClick=${() => setKind(k)}>${l}</button>`)}</div>`}
-    <div class="face-row" ref=${ref} role="radiogroup" aria-label="Typeface">${list.map(f => html`<button type="button" role="radio" aria-checked=${f.id === value} class=${cx('face', f.id === value && 'on')} onClick=${() => onPick(f.id)}><span class="face-sample" style=${`font-family:${stack(f)};font-size:${30 * Math.max(.8, Math.min(1.2, (.462 / f.xh) ** .72))}px`}>${f.kind === 'arabic' ? 'کتاب' : sample}</span><span class="face-name">${f.name}</span></button>`)}${kind === 'mine' && !list.length && html`<p class="quiet">Fonts you add in Settings appear here.</p>`}</div>
+    <div class="face-row" ref=${ref} role="radiogroup" aria-label="Typeface">${list.map(f => html`<button type="button" role="radio" aria-checked=${f.id === value} class=${cx('face', f.id === value && 'on')} onClick=${() => onPick(f.id)}><span class="face-sample" style=${`font-family:${stack(f)};font-size:${30 * Math.max(.8, Math.min(1.2, (.462 / f.xh) ** .72))}px`}>${f.kind === 'arabic' ? 'کتاب' : sample}</span><span class="face-name">${f.name}</span></button>`)}${kind === 'mine' && !list.length && html`<p class="quiet">Fonts you add under Preferences appear here.</p>`}</div>
     ${cur.note && html`<p class="face-note">${cur.note}</p>`}</div>`;
 }
-function TypeTab({ w, peek, session }) {
+export function TypeTab({ w, peek, session }) {
   const t = w.type.value, set = w.type.set, script = session && session.book ? session.book.script : 'latn', f = script === 'arab' ? faceOf(t.arab) : faceOf(t.face), s = (k, more) => html`<${Slider} value=${t[k]} base=${TYPE[k]} onInput=${v => set({ [k]: v })} peek=${peek} ...${more} />`;
-  return html`<${Section} title="Typeface">${script === 'arab' ? html`<${FacePicker} value=${t.arab} onPick=${v => set({ arab: v })} kinds=${['arabic']} />` : html`<${FacePicker} value=${t.face} onPick=${v => { const n = faceOf(v); set({ face: v, weight: Math.max(n.w[0], Math.min(n.w[1], t.weight)) }); }} />`}<//>
+  return html`<${Section} title="Typeface">${script === 'arab' ? html`<${FacePicker} key="arab" value=${t.arab} onPick=${v => set({ arab: v })} kinds=${['arabic']} />` : html`<${FacePicker} key="latn" value=${t.face} onPick=${v => { const n = faceOf(v); set({ face: v, weight: Math.max(n.w[0], Math.min(n.w[1], t.weight)) }); }} />`}<//>
     <${Section} title="Size and spacing">
       ${s('size', { label: 'Size', min: 12, max: 40, step: .5, show: v => v })}
       ${f.w[1] > f.w[0] && s('weight', { label: 'Weight', min: f.w[0], max: Math.min(f.w[1], 700), step: f.fixed ? 100 : 10, show: v => v < 350 ? 'Light' : v < 440 ? 'Regular' : v < 550 ? 'Medium' : v < 650 ? 'Semibold' : 'Bold' })}
@@ -79,7 +79,7 @@ function TypeTab({ w, peek, session }) {
 }
 
 /* ---------- layout ---------- */
-function LayoutTab({ w, peek, session }) {
+export function LayoutTab({ w, peek, session }) {
   const l = w.layout.value, set = w.layout.set, s = (k, more) => html`<${Slider} value=${l[k]} base=${LAYOUT[k]} onInput=${v => set({ [k]: v })} peek=${peek} ...${more} />`, m = session && session.surface && session.surface.m, printed = session && session.book && session.book.pages.length > 0;
   return html`<${Section} title="Movement"><${Choice} value=${l.flow} both options=${[['scroll', 'Scroll', 'scroll'], ['pages', 'Pages', 'pages']]} onChange=${v => set({ flow: v })} /><p class="hint">${l.flow === 'pages' ? 'Turn pages with a swipe, a tap at the side, or the arrow keys.' : 'One long page. The place is kept wherever you stop.'}</p>
       ${l.flow === 'pages' && html`<${Choice} label="Turning" value=${l.turn} options=${TURNS} onChange=${v => set({ turn: v })} /><${Choice} label="Facing pages" value=${l.spread} options=${[['auto', 'When there is room'], ['one', 'One page'], ['two', 'Two pages']]} wrap onChange=${v => set({ spread: v })} />`}<//>
@@ -93,7 +93,7 @@ function LayoutTab({ w, peek, session }) {
 
 /* ---------- page ---------- */
 export function PaperChip({ p, on, onClick, name = p.name }) { return html`<button type="button" class=${cx('paper-chip', on && 'on')} aria-pressed=${on} title=${name} onClick=${onClick}><span class="paper-mini" ref=${e => e && dress(e, p)}><b>A</b>a</span><span>${name}</span></button>`; }
-function PageTab({ w, peek }) {
+export function PageTab({ w, peek }) {
   const p = w.page.value, set = c => w.page.set({ ...c, ...(c.id === undefined ? { id: 'own' } : {}) }), [menu, setMenu] = useState(null), k = contrast(p.paper, p.ink), KEYS = ['paper', 'ink', 'accent', 'texture', 'tex', 'frame', 'opening', 'drop', 'lead', 'divider', 'density', 'tint'], is = x => matches(p, pick(x, KEYS));
   const save = async () => { const name = await ask({ title: 'Save this page', text: 'Its colours, paper and ornaments.', field: 'Name', yes: 'Save' }); if (name) { const v = await papers.put({ ...pick(p, KEYS), name: name.trim() }); w.page.set({ id: v.id }); toast(`“${name.trim()}” saved`); } };
   return html`${dark.value && !w.own && html`<div class="notice"><${Icon} name="moon" size="18" /><span>The lights are off, so you are changing the night page.</span><button type="button" onClick=${toggleLights}>Lights on</button></div>`}

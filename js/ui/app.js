@@ -18,22 +18,7 @@ import { loadPrefs, flushPrefs } from '../store/prefs.js';
 import { loadLibrary, docs } from '../store/library.js';
 import { loadMarks } from '../store/marks.js';
 import { loadSessions } from '../store/sessions.js';
-import { faceOf, stack, mix, contrast, isDark } from '../reader/look.js';
-
-/* ---------- the interface wears its room ---------- */
-/** Moves a colour towards black or white until it can be read on the ground. */
-export function readable(c, on, least = 4.5) { let k = c; const to = isDark(on) ? '#ffffff' : '#000000'; for (let i = 0; i < 20 && contrast(k, on) < least; i++) k = mix(k, to, .1); return k; }
-const inkOn = c => contrast('#ffffff', c) >= contrast('#1a120c', c) ? '#ffffff' : '#1a120c';
-const GROUND = { library: '#2b190f', journal: '#fffefb', renaissance: '#ebddba', study: '#f1f0ea', modern: '#fafaf6', midnight: '#1a1613' };
-export function wall() { const t = ui.value.tint; return t && !dark.value ? t.bg : GROUND[room.value] || GROUND.library; }
-function dressHouse() {
-  const u = ui.value, r = room.value, e = document.documentElement, s = e.style, t = u.tint && !dark.value ? u.tint : null, bg = wall();
-  Object.assign(e.dataset, { room: r, ornament: u.ornament === false ? 'off' : 'on', motion: u.motion === false ? 'off' : 'on', density: u.density || 'calm', tone: isDark(bg) ? 'dark' : 'light', own: t ? '1' : '0' });
-  const put = (k, v) => v ? s.setProperty(k, v) : s.removeProperty(k), a = t && readable(t.accent, t.bg), b = t && readable(t.accent, t.sheet);
-  put('--g-bg', t && t.bg); put('--g-fg', t && t.fg); put('--g-accent', a); put('--g-on', t && inkOn(a)); put('--s-bg', t && t.sheet); put('--s-fg', t && t.sfg); put('--s-accent', b); put('--s-on', t && inkOn(b)); put('--g-second', a); put('--s-second', b); const lift = c => isDark(c) ? mix(c, '#ffffff', .1) : '#ffffff'; put('--s-lift', t && lift(t.sheet)); put('--g-lift', t && lift(t.bg));
-  const f = u.face && faceOf(u.face); put('--u-font', f && stack(f)); put('--u-size', f && `${(15.6 * Math.max(.9, Math.min(1.18, (.47 / f.xh) ** .7))).toFixed(1)}px`);
-  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = bg;
-}
+import { dressHouse } from './dressing.js';
 
 /* ---------- the way around ---------- */
 const NAV = [['home', 'Home', 'lamp'], ['library', 'Library', 'books'], ['notebook', 'Notebook', 'quill'], ['log', 'Log', 'glass']];

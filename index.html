@@ -14,10 +14,11 @@
 <link rel="stylesheet" href="css/surface.css">
 <link rel="stylesheet" href="css/covers.css">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/places.css">
 <link rel="stylesheet" href="css/reader.css">
 <script>
 /* The room is known before the first paint, so nothing flashes. */
-(function () { var e = document.documentElement, u = {}; try { u = (JSON.parse(localStorage.getItem('octavo.look')) || {}).ui.v || {}; } catch (x) {} var off = u.lights === 'off' || (u.lights === 'device' && matchMedia('(prefers-color-scheme: dark)').matches), r = off ? 'midnight' : u.room || 'library'; e.dataset.room = r; e.dataset.ornament = u.ornament === false ? 'off' : 'on'; e.dataset.motion = u.motion === false ? 'off' : 'on'; e.dataset.tone = r === 'library' || r === 'midnight' ? 'dark' : 'light'; })();
+(function () { var e = document.documentElement, u = {}; try { u = (JSON.parse(localStorage.getItem('octavo.look')) || {}).ui.v || {}; } catch (x) {} var off = u.lights === 'off' || (u.lights === 'device' && (e.dataset.theme ? e.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches)), r = off ? 'midnight' : u.room || 'library'; e.dataset.room = r; e.dataset.ornament = u.ornament === false ? 'off' : 'on'; e.dataset.motion = u.motion === false ? 'off' : 'on'; e.dataset.tone = r === 'library' || r === 'midnight' ? 'dark' : 'light'; e.dataset.panels = r === 'midnight' ? 'dark' : 'light'; })();
 </script>
 </head>
 <body>

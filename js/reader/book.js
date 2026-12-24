@@ -107,5 +107,7 @@ export class Book {
     const a = at(from), z = at(to - 1); z.o += 1; return { a, z, at: this.abs(a) };
   }
   /** What a new mark needs to know about its surroundings. */
-  context(a, z) { const t0 = this.text(a.b), t1 = this.text(z.b); return { at: this.abs(a), q: this.slice(a, z), pre: t0.slice(Math.max(0, a.o - 32), a.o), post: t1.slice(z.o, z.o + 32) }; }
+  context(a, z) { const t0 = this.text(a.b), t1 = this.text(z.b); return { at: this.abs(a), q: this.slice(a, z), pre: t0.slice(Math.max(0, a.o - 32), a.o), post: t1.slice(z.o, z.o + 32), ...this.address(a) }; }
+  /** Page and chapter of a place, as the notebook shows them without opening the book. */
+  address(a) { const g = this.pageAt(a), p = this.partAt(this.abs(a) + 1); return { pg: g && g.n ? String(g.n) : undefined, ch: p && p.title && p.title !== this.doc.title ? p.title.slice(0, 90) : undefined }; }
 }
