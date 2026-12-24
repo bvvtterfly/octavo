@@ -24,7 +24,7 @@ function clear(body) {
     if (share > 0.45) continue;
     if (tag === 'header' && (el.querySelector('h1') || share > 0.1)) continue;
     if (tag === 'aside' && (el.closest('article,main') && links < 0.5 && !JUNK.test(w))) continue;
-    if (tag === 'footer' && el.closest('blockquote,figure')) continue;
+    if (tag === 'footer' && (el.closest('blockquote,figure') || (el.parentElement.closest('article,main,section') && n < 400 && links < 0.3 && !el.querySelector('nav,ul,form,button,input') && !JUNK.test(w) && !/©|copyright|all rights reserved|cookie|privacy/i.test(el.textContent)))) continue;        // a signature, or a place and a date
     if (/^(nav|footer|form|dialog|button)$/.test(tag) || /navigation|banner|contentinfo|search|dialog|complementary/.test(el.getAttribute('role') || '')) { if (!(tag === 'nav' && /\stoc\s/.test(w))) drop(el, tag === 'nav' ? 'navigation' : tag); continue; }
     if (JUNK.test(w) && !KEEP.test(w) && (links > 0.3 || n < 400 || /\s(advert|ads?|cookie|share|social|comments?)/.test(w)) && !el.querySelector('h1')) drop(el, 'page furniture');
     else if (/^(div|section|ul)$/.test(tag) && links > 0.75 && n > 30 && n < 3000 && el.querySelectorAll('a').length > 4 && !el.closest('article') && !/\s(toc|contents|references|footnotes)\s/.test(w)) drop(el, 'links');
@@ -38,7 +38,7 @@ function mainPart(body) {
   const total = solid(body.textContent) || 1, prose = el => [...el.querySelectorAll('p,li,blockquote,pre,dd')].reduce((n, p) => n + (p.querySelector('p') ? 0 : solid(p.textContent)), 0);
   const all = prose(body) || total, pick = [...body.querySelectorAll('article,main,[role=main],[itemprop=articleBody],#content,#main,.article,.post,.entry-content,.mw-parser-output')];
   let best = null;
-  for (const el of pick) { const n = prose(el); if (n < 0.55 * all) continue; if (!best || el.contains(best.el) && best.n < 0.9 * n || best.el.contains(el) && n > 0.93 * best.n) best = { el, n }; }
+  for (const el of pick) { const n = prose(el); if (n < 0.55 * all) continue; if (!best || el.contains(best.el) && best.n < 0.9 * n || best.el.contains(el) && n > 0.93 * best.n && !(best.el.localName === 'article' && solid(best.el.textContent) - solid(el.textContent) < 160)) best = { el, n }; }
   return best ? best.el : body;
 }
 
@@ -76,7 +76,7 @@ export async function readHtml(bytes, { name = '', progress = () => {} } = {}) {
   const by = done.blocks.find(b => b.k === 'by'), aside = [...gone, ...walker.aside], count = tally(counted, done); count.aside = gone.reduce((n, g) => n + g.n, 0);
   progress(1);
   return {
-    meta: { title: clean || name.replace(/\.\w+$/, ''), author: (author || q('meta[name=author]') || q('meta[property="article:author"]').replace(/^https?:.*/, '') || q('[rel=author]') || (by ? textOf(by.h).replace(/^by\s+/i, '').split(/[·|\n]/)[0].trim() : '')).slice(0, 160), lang, publisher: site, year: (/\b(1[5-9]|20)\d\d\b/.exec(q('meta[property="article:published_time"]') || ld.datePublished || '') || [''])[0], about: q('meta[name=description]').slice(0, 1500), url: /^https?:/.test(base) ? base : '' },
+    meta: { title: clean || name.replace(/\.\w+$/, ''), author: (author || q('meta[name=author]') || q('meta[property="article:author"]').replace(/^https?:.*/, '') || q('[rel=author]') || (by ? textOf(by.h).replace(/^by\s+/i, '').split(/[·|\n]/)[0].trim() : '')).slice(0, 160), lang, publisher: site, year: (/\b(1[5-9]|20)\d\d\b/.exec(q('meta[property="article:published_time"]') || ld.datePublished || q('meta[name=citation_publication_date]') || q('meta[name=citation_date]') || q('meta[name="dc.date" i]') || q('meta[name="dcterms.date" i]') || q('meta[name=date]') || '') || [''])[0], about: q('meta[name=description]').slice(0, 1500), url: /^https?:/.test(base) ? base : '' },
     ...done, assets, cover: null, rtl: isRtl(lang, sample) || /rtl/i.test(doc.documentElement.getAttribute('dir') || body.getAttribute('dir') || ''), lang, aside, report: { count, media: walker.media || 0, gone: done.blocks.filter(b => b.t === 'gone').length },
   };
 }

@@ -5,7 +5,7 @@
 
 /* scrolling */
 .flow { position: absolute; inset: 0; overflow: hidden auto; overscroll-behavior: contain; overflow-anchor: none; outline: none; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink, #888) 28%, transparent) transparent; -webkit-overflow-scrolling: touch; }
-.flowing { min-height: 100%; padding: calc(var(--my) + env(safe-area-inset-top, 0px)) 0 0; }
+.flowing { min-height: 100%; padding: calc(var(--my) + 36px + env(safe-area-inset-top, 0px)) 0 0; }
 .column { width: var(--measure); max-width: calc(100% - 20px); margin-inline: auto; position: relative; }
 .chunk { display: flow-root; }
 .probe { position: absolute !important; inset-inline: 0; top: 0; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; }

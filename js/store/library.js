@@ -4,6 +4,7 @@ import { db, uid, fingerprint, StorageError } from './db.js';
 import { tell, listen } from './bus.js';
 import { identify, readDocument, ImportError, Cancelled, fromName, PARSER } from '../import/index.js';
 import { thumbnail } from './thumbs.js';
+import { textOf } from '../import/inline.js';
 
 export const docs = signal(new Map());
 export const shelfDocs = computed(() => [...docs.value.values()].filter(d => !d.deletedAt));
@@ -128,12 +129,14 @@ async function digest(id, bytes, name, { signal, progress } = {}) {
 
   const { assets, coverBlob, password, meta, ...book } = r; await db.put('books', { id, made: Date.now(), ...book });
   if (password) await db.put('kv', { k: 'pw:' + id, v: password, t: Date.now(), local: true });
+  // the first real paragraph, for the open book on the home page
+  let lead = null; if (!d.peek) { const i = r.blocks.findIndex((b, k) => b.k === 'p' && textOf(b.h).length > 160 && k > 0) , l = []; for (let k = Math.max(0, i), m = 0; i >= 0 && k < Math.min(r.blocks.length, i + 8) && m < 1100; k++) if (['p', 'quote', 'verse'].includes(r.blocks[k].k)) { const t = textOf(r.blocks[k].h).slice(0, 1100 - m).trim(); if (t) { l.push([r.blocks[k].k, t]); m += t.length; } } if (l.length) lead = { l, c: '', from: 'start' }; }
   const n = r.report.pages || {}, doubtful = Object.keys(n).length, scans = Object.values(n).filter(f => f.includes('scan')).length, own = d.edited || {};
   await patch(id, {
     state: undefined, trouble: undefined, tries: undefined, format: r.format, parser: r.parser, words: r.words, chars: r.chars, lang: r.lang || meta.lang || '', rtl: r.rtl || undefined, pages: r.pages.length || undefined, notes: Object.keys(r.notes).length || undefined,
     doubtful: doubtful || undefined, scans: scans || undefined, series: meta.series || undefined, about: meta.about || undefined, publisher: meta.publisher || undefined, url: meta.url || undefined, cover: cover || undefined,
     ...(own.title ? {} : { title: meta.title || fromName(name) }), ...(own.author ? {} : { author: meta.author || undefined }), ...(own.year ? {} : { year: meta.year || undefined }),
-    ...(d.tags ? {} : { tags: [] }), subjects: meta.subjects && meta.subjects.length ? meta.subjects : undefined,
+    ...(d.tags ? {} : { tags: [] }), subjects: meta.subjects && meta.subjects.length ? meta.subjects : undefined, ...(lead ? { peek: lead } : {}),
   });
 }
 
