@@ -1,0 +1,31 @@
+/* One document of every kind, holding everything a text can hold: the importers must keep all of it. */
+import { epub, docx, web, plain, prose, SQUARE } from './books.mjs';
+const T = (n, w = 30) => prose(n, w), esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
+export const EPUB = epub('Every Kind', 3, 2, { css: '.poem p { text-indent: 0; margin-left: 3em } .sc { font-variant: small-caps } .slant { font-style: italic } .right { text-align: right }', files: { 'OPS/notes.xhtml': '' }, chapter: i => i === 0 ? `
+<div epub:type="epigraph" class="epigraph"><p>What is written without effort is in general read without pleasure.</p><p>Samuel Johnson</p></div>
+<h2>Forms of <em>emphasis</em></h2>
+<p>An <em>italic</em>, a <strong>bold</strong>, a <span class="slant">sloping</span> and a <span class="sc">Small</span> word, with H<sub>2</sub>O and x<sup>2</sup>, and a note<a epub:type="noteref" href="#fn1">1</a>.<span epub:type="pagebreak" id="pg12" title="12"/> Then page twelve begins.</p>
+<aside epub:type="footnote" id="fn1"><p>The note with a <em>title</em> in it.</p><p>And its second paragraph.</p></aside>
+<blockquote><p>${T(801)}</p><p>${T(802)}</p></blockquote>
+<div class="poem"><p>Tyger Tyger, burning bright,<br/>In the forests of the night;<br/>What immortal hand or eye,<br/>Could frame thy fearful symmetry?</p></div>
+<ul><li>First thing</li><li>Second thing<ol><li>inner one</li><li>inner two</li></ol></li></ul>
+<table><caption>Table 1. Sizes</caption><tr><th>Name</th><th>Leaves</th></tr><tr><td>Folio</td><td>2</td></tr><tr><td>Octavo</td><td>8</td></tr></table>
+<figure><img src="pic.svg" alt="A red square"/><figcaption>Figure 1. A square.</figcaption></figure>
+<p>A picture that is not in the file <img src="gone.png" alt="the lost map"/> stands in this line.</p>
+<hr/><pre>let a = 1;
+  let b = 2;</pre>` : i === 2 ? `<h2>Bibliography</h2><p>Abrams, M. H. <em>The Mirror and the Lamp</em>. Oxford, 1953.</p><p>Auerbach, Erich. <em>Mimesis</em>. Princeton, 1953.</p>` : '' });
+
+const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main', run = (t, p = '') => `<w:r>${p ? `<w:rPr>${p}</w:rPr>` : ''}<w:t xml:space="preserve">${esc(t)}</w:t></w:r>`, para = (inner, p = '') => `<w:p>${p ? `<w:pPr>${p}</w:pPr>` : ''}${inner}</w:p>`;
+export const DOCX = docx('Every Kind in Word', 2, { rels: `<Relationship Id="rId20" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/><Relationship Id="rId21" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/><Relationship Id="rId22" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://example.org/" TargetMode="External"/>`,
+  files: { 'word/footnotes.xml': `<?xml version="1.0"?><w:footnotes xmlns:w="${W}"><w:footnote w:id="-1" w:type="separator"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:id="1">${para(`<w:r><w:footnoteRef/></w:r>${run(' See ')}${run('Mimesis', '<w:i/>')}${run(', chapter one.')}`)}</w:footnote></w:footnotes>`, 'word/numbering.xml': `<?xml version="1.0"?><w:numbering xmlns:w="${W}"><w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="lowerRoman"/><w:lvlText w:val="%1."/></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>` },
+  body: para(run('Of emphasis'), '<w:pStyle w:val="Heading1"/>') + para(run('An ') + run('italic', '<w:i/>') + run(', a ') + run('bold', '<w:b/>') + run(' and a ') + run('Small', '<w:smallCaps/>') + run(' word, with a note') + '<w:r><w:footnoteReference w:id="1"/></w:r>' + run(' and ') + `<w:hyperlink r:id="rId22">${run('a link')}</w:hyperlink>` + run('.')) + para(run(T(811)), '<w:ind w:left="900" w:right="900"/>') + ['first', 'second'].map(x => para(run(x + ' thing'), '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>')).join('')
+    + `<w:tbl><w:tr><w:tc>${para(run('Folio'))}</w:tc><w:tc>${para(run('2'))}</w:tc></w:tr><w:tr><w:tc>${para(run('Octavo'))}</w:tc><w:tc>${para(run('8'))}</w:tc></w:tr></w:tbl>` + para(run('Deleted words stay out: ') + '<w:del w:id="5"><w:r><w:delText>never</w:delText></w:r></w:del><w:ins w:id="6">' + run('kept') + '</w:ins>' + run('.')) });
+
+export const HTML = web('Every Kind on the Web', `<header><nav><a href="/">Home</a> <a href="/about">About</a> <a href="/more">More</a></nav></header><main><article><h1>On Reading Slowly</h1><p class="byline">By Eleanor Whitcombe</p><p>${T(821, 60)}</p><p>${T(822, 60)} The mirror<sup><a href="#fn1" id="ref1">1</a></sup> and the lamp.</p><h2>A second part</h2><blockquote>${T(823, 40)}</blockquote><p>${T(824, 60)}</p><ol start="3"><li>third</li><li>fourth</li></ol><p>${T(825, 60)}</p><section class="footnotes"><ol><li id="fn1">Abrams, <i>The Mirror and the Lamp</i>. <a href="#ref1">↩</a></li></ol></section></article></main><footer><p>Copyright and a great many links</p></footer><script>document.body.innerHTML = 'taken over'</script>`);
+
+const wrap = (s, n = 66) => s.split(' ').reduce((l, w) => { if ((l[l.length - 1] + ' ' + w).length > n) l.push(w); else l[l.length - 1] += (l[l.length - 1] ? ' ' : '') + w; return l; }, ['']).join('\n');
+export const TXT = plain('Every Kind in Plain Text', `EVERY KIND IN PLAIN TEXT\n\n\nCHAPTER I\n\n${wrap(T(831, 70))}\n\n${wrap(T(832, 70))} It was _never_ sent, _not once_.\n\n    Tyger Tyger, burning bright,\n    In the forests of the night;\n    What immortal hand or eye,\n    Could frame thy fearful symmetry?\n\n${wrap(T(833, 70))}\n\n* * *\n\nCHAPTER II\n\n${wrap(T(834, 70))}\n`);
+export const LATIN = { name: 'Alte Schrift.txt', mimeType: 'text/plain', buffer: Buffer.from('Über die Würde des Lesens. Die Bäume standen längs der Straße, und niemand hörte, daß die Glocke schlug. Das „Buch“ lag offen.\n\nEin zweiter Absatz folgt später.\n'.replace('„', '\x84').replace('“', '\x93'), 'latin1') };
+export const WIDE = { name: 'Zwei Bytes.txt', mimeType: 'text/plain', buffer: Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('Größe und Maß. Ein Absatz in sechzehn Bit, der lang genug ist.\n\nНочь, улица, фонарь, аптека.\n', 'utf16le')]) };
+export { SQUARE };

@@ -138,10 +138,12 @@ function numberedTitles(out) {
   for (const list of by.values()) { const hit = list.filter(titled); if (list.length > 1 && hit.length > 0.7 * list.length) for (const i of hit) { const b = out[i + 1]; b.k = 'h'; b.l = out[i].l; b.sub = 1; delete b.a; } }
 }
 
+/** The name under an epigraph: a short last line without a full stop, after one that has it. */
+const signs = (b, a, next, t) => b.k === 'epi' && a.k === 'epi' && (!next || next.k !== 'epi') && t.length < 70 && /^[\p{Lu}“"‘]/u.test(t) && !/[.!?…,;:—–-]["”’)]*$/.test(t) && /[.!?…]["”’)]*$/.test(runText(a).trim());
 function attributions(out) {
   for (let i = 1; i < out.length; i++) {
     const b = out[i], a = out[i - 1], t = runText(b).trim();
-    if (['quote', 'epi', 'verse', 'cite'].includes(a.k) && /^(p|quote|epi|verse)$/.test(b.k) && !t.includes('\n') && t.length < 160 && (/^[—–―]\s?\S/.test(t) || (b.a === 'right' && t.length < 110 && b.k !== 'p') || (b.k === a.k && /^\(?[\p{Lu}][^.!?]{3,90}[,.]\s*(\d+|p+\.\s*\d+.*)\)?$/u.test(t) && t.length < 90 && a.k === 'epi'))) { if (!/^[—–―]/.test(t) || !/[.!?]["”’]?$/.test(t) || t.length < 90) { b.k = 'cite'; delete b.a; } }
+    if (['quote', 'epi', 'verse', 'cite'].includes(a.k) && /^(p|quote|epi|verse)$/.test(b.k) && !t.includes('\n') && t.length < 160 && (/^[—–―]\s?\S/.test(t) || (b.a === 'right' && t.length < 110 && b.k !== 'p') || (b.k === a.k && /^\(?[\p{Lu}][^.!?]{3,90}[,.]\s*(\d+|p+\.\s*\d+.*)\)?$/u.test(t) && t.length < 90 && a.k === 'epi') || signs(b, a, out[i + 1], t))) { if (!/^[—–―]/.test(t) || !/[.!?]["”’]?$/.test(t) || t.length < 90) { b.k = 'cite'; delete b.a; } }
   }
 }
 

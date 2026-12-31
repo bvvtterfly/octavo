@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { serve } from './serve.mjs';
 const { chromium } = createRequire('/opt/node-tools/')('playwright');
-export const DEVICES = { phone: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, small: { viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true }, tablet: { viewport: { width: 820, height: 1180 }, isMobile: true, hasTouch: true }, desktop: { viewport: { width: 1360, height: 860 } } };
+export const DEVICES = { phone: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, small: { viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true }, sideways: { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true }, tablet: { viewport: { width: 820, height: 1180 }, isMobile: true, hasTouch: true }, desktop: { viewport: { width: 1360, height: 860 } } };
 export async function app({ device = 'phone', profile, port = 0, scale = 1, base, ...more } = {}) {
   const site = base ? { url: base, close() {} } : await serve(port), opts = { ...DEVICES[device], deviceScaleFactor: scale, ...more }, log = []; let b = null, ctx;
   if (profile) ctx = await chromium.launchPersistentContext(profile, { headless: true, ...opts }); else { b = await chromium.launch(); ctx = await b.newContext(opts); }
