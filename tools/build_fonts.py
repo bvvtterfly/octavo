@@ -52,6 +52,9 @@ STATIC = {
     'dyslexic': [('opendyslexic-latin-400-normal', 400, 0), ('opendyslexic-latin-700-normal', 700, 0), ('opendyslexic-latin-400-italic', 400, 1)],
 }
 
+# faces whose licence reserves the name: see fonts/LICENSES.txt
+RESERVED = {'lora': 'Octavo Book L', 'sourceserif': 'Octavo Book S', 'sourcesans': 'Octavo Plain S', 'fell': 'Octavo Book F', 'gentium': 'Octavo Book G', 'dyslexic': 'Octavo Plain D'}
+
 def cut(job):
     src, dst, cps, axes, _ = job
     if os.path.exists(dst) and '--fresh' not in sys.argv: return dst, os.path.getsize(dst), sorted(set(TTFont(dst).getBestCmap()))
@@ -65,8 +68,9 @@ def cut(job):
         f = instancer.instantiateVariableFont(f, lim, overlap=instancer.OverlapMode.KEEP_AND_DONT_SET_FLAGS)
     else:
         s = subset.Subsetter(o); s.populate(unicodes=want); s.subset(f)
+    own, sub = RESERVED.get(os.path.basename(dst).split('-')[0]), f['name'].getDebugName(2) or 'Regular'
     for n in f['name'].names:                      # a changed font may not carry a reserved name
-        if n.nameID in (1, 3, 4, 6): n.string = ('Octavo ' if n.nameID != 6 else 'Octavo-') + str(n).replace('Octavo', '').strip()
+        if n.nameID in (1, 3, 4, 6): n.string = (own if n.nameID == 1 else f'{own} {sub}' if n.nameID != 6 else f'{own}-{sub}'.replace(' ', '')) if own else ('Octavo ' if n.nameID != 6 else 'Octavo-') + str(n).replace('Octavo', '').strip()
     f.flavor = 'woff2'; f.save(dst)
     return dst, os.path.getsize(dst), sorted(want)
 
