@@ -1,0 +1,40 @@
+/* The notebook: every highlight, note and bookmark from every book, to search, sort out and take along. */
+import { html, cx, signal, useState, useEffect, useRef, plural, when, cap } from './h.js';
+import { Icon } from './icons.js';
+import { IconBtn, Btn, Menu, Sheet, toast } from './parts.js';
+import { go, openBook, ui } from './state.js';
+import { docs } from '../store/library.js';
+import { live, COLOURS, COLOUR_NAMES } from '../store/marks.js';
+import { MarkLine, MarkCard } from './marks.js';
+import { exportNotes, citation } from './export.js';
+import { copyText } from '../store/host.js';
+import { Cover } from './covers.js';
+import { key } from './library.js';
+
+const EMPTY = { q: '', kind: 'all', c: null, tag: null }, filter = signal(EMPTY), set = c => { filter.value = { ...filter.peek(), ...c }; };
+const KINDS = [['all', 'All'], ['hl', 'Highlights'], ['n', 'With a note'], ['bm', 'Bookmarks']], isKind = (m, k) => k === 'all' || (k === 'n' ? !!m.n : m.kind === k);
+
+export function Notebook() {
+  const f = filter.value, by = ui.value.notesBy || 'book', [menu, setMenu] = useState(null), [edit, setEdit] = useState(null), [shown, setShown] = useState(60), books = docs.value;
+  const all = live.value.filter(m => { const d = books.get(m.doc); return d && !d.deletedAt; }), words = key(f.q.trim()).split(/\s+/).filter(Boolean), tags = [...new Set(all.flatMap(m => m.tags || []))].sort((a, b) => a.localeCompare(b)), used = COLOURS.filter(c => all.some(m => m.kind === 'hl' && m.c === c));
+  const fits = m => isKind(m, f.kind) && (!f.c || (m.kind === 'hl' && m.c === f.c)) && (!f.tag || (m.tags || []).includes(f.tag)) && (!words.length || (t => words.every(w => t.includes(w)))(key([m.q, m.n, ...(m.tags || []), m.ch, books.get(m.doc).title, books.get(m.doc).author].join(' ')))), list = all.filter(fits), narrowed = f.q || f.kind !== 'all' || f.c || f.tag;
+  useEffect(() => { setShown(60); }, [f, by]);
+  // groups: one per book, the one noted in last first; or one per day
+  const groups = new Map(); if (by === 'book') { for (const m of list) { const g = groups.get(m.doc) || { id: m.doc, d: books.get(m.doc), l: [], t: 0 }; g.l.push(m); g.t = Math.max(g.t, m.ct); groups.set(m.doc, g); } for (const g of groups.values()) g.l.sort((a, b) => (a.at || 0) - (b.at || 0)); }
+  else for (const m of [...list].sort((a, b) => b.ct - a.ct)) { const k = when(m.ct), g = groups.get(k) || { id: k, l: [], t: m.ct }; g.l.push(m); groups.set(k, g); }
+  let room = shown; const parts = [...groups.values()].sort((a, b) => b.t - a.t).map(g => { const l = g.l.slice(0, Math.max(0, room)); room -= g.l.length; return { ...g, n: g.l.length, l }; }).filter(g => g.l.length);
+  const save = () => { const ids = [...new Set(list.map(m => m.doc))]; exportNotes(ids, ids.length === 1 ? `${books.get(ids[0]).title} – notes` : 'Notebook', fits).then(r => r === 'saved' && toast('Notes saved'), e => toast(e.message, { kind: 'bad' })); };
+  const place = m => [m.pg && `p. ${m.pg}`, m.ch].filter(Boolean).join(', '), line = (m, d) => html`<${MarkLine} key=${m.id} mark=${m} find=${f.q} place=${[by === 'date' && d.title, place(m)].filter(Boolean).join(' · ')} onGo=${() => openBook(m.doc, m.adrift ? null : m.a)} onEdit=${() => setEdit(m.id)}><${IconBtn} icon="copy" size="17" label="Copy with its source" onClick=${() => copyText(`“${m.q}”\n${citation(d, m.pg)}`).then(ok => toast(ok ? 'Copied with its source' : 'Copying is not allowed here'))} /><//>`;
+  const open = edit && live.value.find(m => m.id === edit);
+  if (!all.length) return html`<div class="place notebook"><header class="page-head"><div class="head-row"><h1>Notebook</h1></div></header><div class="blank"><${Icon} name="quill" size="46" /><h2>Nothing is written here yet</h2><p>Whatever you highlight, underline, bookmark or write beside a text gathers here, from all your books. While reading, choose some words and pick a colour.</p><${Btn} kind="primary" onClick=${() => go('library')}>To the library<//></div></div>`;
+  return html`<div class="place notebook"><header class="page-head"><div class="head-row"><h1>Notebook</h1><span class=${cx('count', !narrowed && 'only-wide')} role="status">${narrowed ? `${list.length} of ${plural(all.length, 'entry', 'entries')}` : `${plural(all.length, 'entry', 'entries')} in ${plural(new Set(all.map(m => m.doc)).size, 'book')}`}</span><span class="grow"></span><${Btn} icon="export" cls="only-wide" disabled=${!list.length} onClick=${save}>Save as text<//><${IconBtn} icon="export" cls="only-small" label="Save as text" disabled=${!list.length} onClick=${save} /></div></header>
+    <div class="lib-tools nb-tools"><label class="find-field"><${Icon} name="search" size="19" /><input type="search" placeholder="Search in quotations and notes" value=${f.q} onInput=${e => set({ q: e.target.value })} /></label><div class="tool-row"><div class="segments" role="radiogroup" aria-label="Order">${[['book', 'By book'], ['date', 'By date']].map(([k, l]) => html`<button type="button" role="radio" aria-checked=${by === k} class=${by === k ? 'on' : ''} onClick=${() => ui.set({ notesBy: k })}>${l}</button>`)}</div><span class="grow"></span>${used.length > 1 && html`<div class="inks" role="group" aria-label="Only this colour">${used.map(c => html`<button type="button" class=${cx('ink-dot', c, f.c === c && 'on')} aria-pressed=${f.c === c} aria-label=${COLOUR_NAMES[c]} title=${COLOUR_NAMES[c]} onClick=${() => set({ c: f.c === c ? null : c })}></button>`)}</div>`}</div></div>
+    <div class="chips filters">${KINDS.filter(([k]) => k === 'all' || k === f.kind || all.some(m => isKind(m, k))).map(([k, l]) => html`<button type="button" class=${cx('chip', f.kind === k && 'on')} aria-pressed=${f.kind === k} onClick=${() => set({ kind: k })}>${l} <small>${all.filter(m => isKind(m, k)).length}</small></button>`)}${tags.map(t => html`<button type="button" class=${cx('chip tagged', f.tag === t && 'on')} aria-pressed=${f.tag === t} onClick=${() => set({ tag: f.tag === t ? null : t })}><${Icon} name="tag" size="15" />${t}</button>`)}</div>
+    ${!list.length && html`<div class="blank small"><p>No entry matches.</p><${Btn} onClick=${() => set(EMPTY)}>Show everything<//></div>`}
+    <div class="nb-list">${parts.map(g => html`<section class="board leafy nb-group" key=${g.id}>${by === 'book' ? html`<header class="nb-head"><button type="button" class="nb-cover" aria-label=${`Open ${g.d.title}`} onClick=${() => openBook(g.d.id)}><${Cover} d=${g.d} /></button><div><h2>${g.d.title}</h2><p>${[g.d.author, plural(g.n, 'entry', 'entries')].filter(Boolean).join(' · ')}</p></div><${IconBtn} icon="more" label=${`Options for ${g.d.title}`} onClick=${e => setMenu({ d: g.d, at: e.currentTarget.getBoundingClientRect() })} /></header>` : html`<header class="nb-head"><h2>${cap(g.id)}</h2></header>`}${g.l.map(m => line(m, books.get(m.doc)))}</section>`)}</div>
+    ${list.length > shown && html`<${More} on=${() => setShown(n => n + 60)} left=${list.length - shown} />`}
+    ${menu && html`<${Menu} at=${menu.at} onClose=${() => setMenu(null)} items=${[{ icon: 'books', label: 'Open the book', run: () => openBook(menu.d.id) }, { icon: 'export', label: 'Save these notes …', run: () => exportNotes([menu.d.id], `${menu.d.title} – notes`, fits).then(r => r === 'saved' && toast('Notes saved'), e => toast(e.message, { kind: 'bad' })) }]} />`}
+    ${open && html`<${Sheet} title=${open.n ? 'Highlight and note' : 'Highlight'} onClose=${() => setEdit(null)}>${close => html`<div class="sheet-pad"><blockquote class="nb-quote" dir="auto">${open.q}</blockquote><${MarkCard} mark=${open} write=${!open.n} onClose=${close} cite=${citation(books.get(open.doc), open.pg)} /></div>`}<//>`}</div>`;
+}
+/** Adds the next entries as soon as the end of the list comes into view. */
+function More({ on, left }) { const ref = useRef(); useEffect(() => { const o = new IntersectionObserver(l => { if (l.some(e => e.isIntersecting)) on(); }, { rootMargin: '600px' }); o.observe(ref.current); return () => o.disconnect(); }, [left]); return html`<div class="row center" ref=${ref}><${Btn} onClick=${on}>Show more<//></div>`; }

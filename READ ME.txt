@@ -1,0 +1,19 @@
+OCTAVO, THE COPY FOR A SERVER OF YOUR OWN
+
+This folder is the whole application. It needs no installation and no database, only a web server that hands out files.
+
+To try it on this computer
+  Open a terminal in this folder and type:   python3 -m http.server 8000
+  Then open http://localhost:8000 in the browser.
+
+To have it on the phone as well
+  Put the folder on any static web hosting that offers https (GitHub Pages, Cloudflare Pages, Netlify, a university web
+  space, a server at home). Open the address on the phone, and choose "Add to Home Screen" in Safari or "Install app" in
+  Chrome. After the first visit it opens and works without a connection.
+
+What to know
+  Opening index.html by a double click does not work: browsers refuse programs of this kind outside a web server.
+  Documents, notes and settings stay in the browser in which you added them. To carry them to another device, use
+  Preferences, "Save a backup", and "Bring one back" on the other side. Nothing is sent anywhere.
+  To update, replace the folder. Your library is not in it and stays as it is.
+  Licences of the typefaces and libraries: fonts/LICENSES.txt and vendor/LICENSES.txt.

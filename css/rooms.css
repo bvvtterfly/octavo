@@ -1,0 +1,29 @@
+/* Six rooms. Each names its colours, its types and its materials; the ornaments can be switched off (data-ornament). */
+:root { --u-radius: 4px; --u-font: 'O8 Libre Caslon', Georgia, serif; --u-display: 'O8 Libre Caslon Display', Georgia, serif; --u-size: 15px; --caps: small-caps; --caps-space: .08em; }
+
+/* 1  The Old Library: walnut, lamplight, parchment, a little gilt */
+[data-room="library"] { --g-lift: #4a2f1d; --g-bg: #2b190f; --g-fg: #ecdcbc; --g-accent: #d5ae64; --g-on: #2b190f; --s-bg: #f2e6cc; --s-fg: #35251a; --s-accent: #8a2f24; --s-on: #fcf3e0; --u-size: 15px; --t-bg: #f2e6cc; --t-fg: #35251a; --t-accent: #8a2f24; --s-lift: #fffaf0; }
+[data-room="library"][data-ornament="on"] body { background: radial-gradient(1100px 620px at 50% -140px, rgb(255 190 96 / .26), transparent 70%), radial-gradient(140% 100% at 50% 30%, transparent 45%, rgb(8 3 0 / .6)), url(../assets/walnut.webp) 0 0 / 720px 360px, var(--g-bg); }
+/* 2  The Literary Journal: white, black, one red */
+[data-room="journal"] { --g-bg: #fffefb; --g-fg: #161616; --g-accent: #c0151b; --g-on: #ffffff; --s-bg: #ffffff; --s-fg: #161616; --s-accent: #c0151b; --s-on: #ffffff; --u-radius: 0px; --u-font: 'O8 Newsreader', Georgia, serif; --u-display: 'O8 Bodoni Moda', 'Bodoni 72', Didot, serif; --u-size: 16.5px; --t-bg: #161616; --t-fg: #ffffff; --t-accent: #ff9a8e; --s-lift: #ffffff; }
+/* 3  The Renaissance: vellum, sepia, rubric, lapis */
+[data-room="renaissance"] { --g-bg: #ebddba; --g-fg: #302418; --g-accent: #9a2a1e; --g-on: #fcf4e1; --g-second: #1f4480; --s-bg: #f6edd6; --s-fg: #302418; --s-accent: #1f4480; --s-on: #fbf4e3; --s-second: #9a2a1e; --u-radius: 2px; --u-font: 'O8 EB Garamond', Garamond, serif; --u-display: 'O8 IM Fell English', 'O8 EB Garamond', serif; --u-size: 17.5px; --t-bg: #302418; --t-fg: #f6edd6; --t-accent: #e9bd7c; --s-lift: #fffaf0; }
+[data-room="renaissance"][data-ornament="on"] body { background: radial-gradient(120% 90% at 50% 20%, transparent 55%, rgb(120 78 24 / .2)), url(../assets/paper-parchment-day.webp) 0 0 / 210px 210px, var(--g-bg); }
+/* 4  The Academic Study: stone, white, Oxford blue, brass */
+[data-room="study"] { --g-bg: #f1f0ea; --g-fg: #22262d; --g-accent: #23467a; --g-on: #ffffff; --g-second: #80692f; --s-bg: #ffffff; --s-fg: #22262d; --s-accent: #23467a; --s-on: #ffffff; --s-second: #80692f; --u-radius: 3px; --u-font: 'O8 Source Sans', system-ui, sans-serif; --u-display: 'O8 Source Serif', Georgia, serif; --u-size: 16px; --t-bg: #1f2f4a; --t-fg: #ffffff; --t-accent: #e5cf94; --s-lift: #ffffff; }
+/* 5  The Modern Reader: light, air, one green */
+[data-room="modern"] { --g-bg: #fafaf6; --g-fg: #1c1f1d; --g-accent: #2c5b4e; --g-on: #ffffff; --s-bg: #ffffff; --s-fg: #1c1f1d; --s-accent: #2c5b4e; --s-on: #ffffff; --u-radius: 10px; --u-font: 'O8 Atkinson Hyperlegible', system-ui, sans-serif; --u-display: 'O8 Literata', Georgia, serif; --u-size: 15.5px; --caps: normal; --caps-space: 0; --t-bg: #1c1f1d; --t-fg: #ffffff; --t-accent: #a7d9c6; --s-lift: #ffffff; }
+/* 6  The Midnight Reader: brown and charcoal, cream, muted gold */
+[data-room="midnight"] { --g-lift: #2f2821; --g-bg: #1a1613; --g-fg: #dccfb8; --g-accent: #c5a262; --g-on: #1a1613; --s-bg: #27211b; --s-fg: #dfd2bc; --s-accent: #c9a767; --s-on: #1d1814; --u-radius: 6px; --u-font: 'O8 Alegreya', Georgia, serif; --u-display: 'O8 Alegreya', Georgia, serif; --u-size: 16.5px; --t-bg: #3a3127; --t-fg: #efe4d0; --t-accent: #dcb974; --s-lift: #3a3229; --u-alarm: #e08a72; }
+html[data-room="midnight"][data-ornament="on"] body { background: radial-gradient(900px 520px at 50% -160px, rgb(214 160 82 / .11), transparent 70%), var(--g-bg); }
+html[data-tone="dark"]:not([data-room="library"]) { --u-alarm: #e08a72; } html[data-room="library"] { --g-alarm: #e79a80; }
+/* the reader's own colours take the texture's place */
+html[data-own="1"] body { background: var(--g-bg) !important; } html[data-own="1"] { --t-bg: var(--s-fg); --t-fg: var(--s-bg); --t-accent: color-mix(in srgb, var(--s-accent) 55%, var(--s-bg)); }
+
+/* panels: what each room makes them of */
+[data-room="library"][data-ornament="on"]:not([data-own="1"]) :is(.sheet-body, .panel, .menu-list, .pop:not(.pop-note), dialog.ask, .hint-card, .board) { background: linear-gradient(rgb(242 230 204 / 0), rgb(196 158 98 / .13)), url(../assets/paper-laid-day.webp) 0 0 / 210px, var(--s-bg); }
+[data-room="renaissance"][data-ornament="on"]:not([data-own="1"]) :is(.sheet-body, .panel, .menu-list, .pop:not(.pop-note), dialog.ask, .hint-card, .board) { background: url(../assets/paper-parchment-day.webp) 0 0 / 210px, var(--s-bg); }
+[data-room="journal"] .board { box-shadow: 0 0 0 1px var(--s-fg); border-radius: 0; } [data-room="journal"] :is(.sheet-body, .menu-list, dialog.ask, .pop, .hint-card) { box-shadow: 0 0 0 1px var(--s-fg), 0 16px 50px rgb(0 0 0 / .16); border-radius: 0; } [data-room="journal"] .segments, [data-room="journal"] .segments.wrap button, [data-room="journal"] .btn { border-color: var(--u-fg); } [data-room="journal"] .segments button + button { border-color: var(--u-fg); }
+[data-room="renaissance"][data-ornament="on"] dialog.ask, [data-room="renaissance"][data-ornament="on"] .hint-card { outline: 1px solid color-mix(in srgb, var(--s-second) 60%, var(--s-bg)); outline-offset: -8px; }
+[data-room="library"] .btn.primary, [data-room="midnight"] .btn.primary { box-shadow: inset 0 1px 0 rgb(255 255 255 / .14), 0 1px 2px rgb(0 0 0 / .3); }
+[data-room="journal"] .chip { border-radius: 0; border-color: transparent; border-bottom-color: var(--u-rule); padding-inline: 4px; margin-right: 8px; background: none; color: var(--u-soft); } [data-room="journal"] .chip.on { background: none; color: var(--u-accent); border-color: transparent transparent var(--u-accent); }

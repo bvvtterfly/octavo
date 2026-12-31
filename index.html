@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Octavo reading room</title>
+<meta name="claude:search" content="A personal library and e-book reader, in the manner of Apple Books, for PDF, EPUB, Word, web pages and plain text. It sets each document as a calm book page with adjustable type, margins and paper, and keeps the original beside it for comparison. One marks passages, writes notes, searches, sorts books into collections and looks back on what was read. It can look like an old library, a literary journal, a Renaissance page, a study, a plain modern page or a dark midnight room.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2b190f">
+<meta name="color-scheme" content="light dark">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Octavo">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/rooms.css">
+<link rel="stylesheet" href="css/page.css">
+<link rel="stylesheet" href="css/surface.css">
+<link rel="stylesheet" href="css/covers.css">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/places.css">
+<link rel="stylesheet" href="css/reader.css">
+<script>
+/* The room is known before the first paint, so nothing flashes. */
+(function () { var e = document.documentElement, u = {}; try { u = (JSON.parse(localStorage.getItem('octavo.look')) || {}).ui.v || {}; } catch (x) {} var off = u.lights === 'off' || (u.lights === 'device' && (e.dataset.theme ? e.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches)), r = off ? 'midnight' : u.room || 'library'; e.dataset.room = r; e.dataset.ornament = u.ornament === false ? 'off' : 'on'; e.dataset.motion = u.motion === false ? 'off' : 'on'; e.dataset.tone = r === 'library' || r === 'midnight' ? 'dark' : 'light'; e.dataset.panels = r === 'midnight' ? 'dark' : 'light'; })();
+</script>
+</head>
+<body>
+<div id="app"><div class="opening" role="status" aria-label="Octavo is opening"><div class="sheet-fold" aria-hidden="true"><i></i><i></i></div></div></div>
+<noscript>Octavo needs JavaScript.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
