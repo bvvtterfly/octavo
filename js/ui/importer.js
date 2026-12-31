@@ -56,8 +56,9 @@ const STAGE = { waiting: 'Waiting its turn', opening: 'Opening the file', readin
 /** The sheet is folded once for every stage: folio, quarto, octavo. */
 const Folding = ({ p, stage }) => { const n = stage === 'waiting' ? 0 : stage === 'opening' ? 0 : p < .45 ? 1 : p < .85 ? 2 : 3; return html`<div class="folding" data-n=${n} aria-hidden="true"><i></i></div>`; };
 export function Jobs() {
-  const list = jobs.value, seen = useRef(new Set());
-  useEffect(() => { for (const j of list) if ((j.stage === 'done' || j.stage === 'known') && !seen.current.has(j.id)) { seen.current.add(j.id); setTimeout(() => dismissJob(j.id), 7000); } }, [list]);
+  const r = route.value, list = jobs.value, seen = useRef(new Set()), ready = j => j.stage === 'done' || j.stage === 'known';
+  useEffect(() => { if (r.at === 'book') for (const j of jobs.peek()) if (j.doc === r.id && ready(j)) dismissJob(j.id); }, [list, r.at, r.id]);          // a book that lies open need not be announced
+  useEffect(() => { for (const j of list) if (ready(j) && !seen.current.has(j.id)) { seen.current.add(j.id); setTimeout(() => dismissJob(j.id), 7000); } }, [list]);
   if (!list.length) return null; const live = list.filter(j => j.stage !== 'waiting'), wait = list.length - live.length;
   return html`<div class="jobs" role="status" aria-live="polite">${live.slice(-4).map(j => html`<${Job} key=${j.id} j=${j} />`)}${wait > 0 && html`<div class="job slim">${wait === 1 ? 'One more is waiting' : `${wait} more are waiting`}</div>`}</div>`;
 }

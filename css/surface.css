@@ -4,7 +4,7 @@
 .page::before { content: ''; position: absolute; inset: 0; background: var(--texture) 0 0 / 210px 210px; opacity: var(--tex); pointer-events: none; z-index: -1; }
 
 /* scrolling */
-.flow { position: absolute; inset: 0; overflow: hidden auto; overscroll-behavior: contain; overflow-anchor: none; outline: none; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink, #888) 28%, transparent) transparent; -webkit-overflow-scrolling: touch; }
+.flow { position: absolute; inset: 0; overflow: hidden auto; overscroll-behavior: contain; overflow-anchor: none; outline: none; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink, #888) 28%, transparent) transparent; -webkit-overflow-scrolling: touch; background: var(--paper); }          /* the paper also lies under the scroll bar */
 .flowing { min-height: 100%; padding: calc(var(--my) + 36px + env(safe-area-inset-top, 0px)) 0 0; }
 .column { width: var(--measure); max-width: calc(100% - 20px); margin-inline: auto; position: relative; }
 .chunk { display: flow-root; }

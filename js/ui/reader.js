@@ -46,7 +46,7 @@ function Room({ s }) {
 
   useLayoutEffect(() => { if (mode === 'original' || !stage.current) return; still(1600); s.onShown = f => { if (f.tail) render(html`<${End} s=${s} />`, f.tail); f.focus(); }; const off = s.mount(stage.current); return off; }, [s, mode === 'original']);
   useEffect(() => { s.keepAwake = ui.value.awake; }, [ui.value.awake]);
-  useEffect(() => { const f = foot.current, o = new ResizeObserver(() => root.current && root.current.style.setProperty('--foot', f.offsetHeight + 'px')); o.observe(f); return () => o.disconnect(); }, []);
+  useEffect(() => { const f = foot.current, all = document.documentElement.style, o = new ResizeObserver(() => all.setProperty('--foot', f.offsetHeight + 'px')); o.observe(f); return () => { o.disconnect(); all.removeProperty('--foot'); }; }, []);          // cards and messages stand above the bar
 
   /* what the page reports, and what it has to know about the bars above it */
   s.roof = () => { const t = state.current.bars && root.current && root.current.querySelector('.bar.top'); return t ? t.offsetHeight + 10 : 0; };

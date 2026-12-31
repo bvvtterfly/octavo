@@ -4,6 +4,7 @@ import { signal, computed, effect, untracked, batch } from '../../vendor/signals
 import { doc as docOf, model, patch, setPlace, journalPlace, docs, reread, outdated, fetchDocument } from '../store/library.js';
 import { marks, marksOf, addMark, editMark, dropMark, undropMark, reanchor } from '../store/marks.js';
 import { pace, wordsFor } from '../store/sessions.js';
+import { stayAwake, mayStayAwake } from '../store/host.js';
 import { Book } from './book.js';
 import { prepare } from './blocks.js';
 import { Flow } from './flow.js';
@@ -117,6 +118,6 @@ export class Session {
 
   /* ---------- keeping the screen on ---------- */
   keepAwake = false;
-  async stayAwake() { if (!this.keepAwake || !navigator.wakeLock || document.hidden) return; clearTimeout(this.sleepy); this.sleepy = setTimeout(() => this.letSleep(), 8 * 60e3); if (this.lockHeld) return; this.lockHeld = true; try { this.lock = await navigator.wakeLock.request('screen'); this.lock.addEventListener('release', () => { this.lockHeld = false; }); if (this.closed) this.letSleep(); } catch { this.lockHeld = true; } }
+  async stayAwake() { if (!this.keepAwake || document.hidden || mayStayAwake.peek() === false) return; clearTimeout(this.sleepy); this.sleepy = setTimeout(() => this.letSleep(), 8 * 60e3); if (this.lockHeld) return; this.lockHeld = true; const l = await stayAwake(); if (!l) { this.lockHeld = false; return; } this.lock = l; l.addEventListener('release', () => { this.lockHeld = false; }); if (this.closed) this.letSleep(); }
   letSleep() { clearTimeout(this.sleepy); if (this.lock) { this.lock.release().catch(() => {}); this.lock = null; } }
 }

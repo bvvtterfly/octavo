@@ -16,15 +16,16 @@ import { db, usage, askToPersist } from '../store/db.js';
 import { shelfDocs, removed, KEEP_DAYS } from '../store/library.js';
 import { live } from '../store/marks.js';
 import { account, waiting, carrying, unkept, inAccount, mirror, usage as roomInAccount } from '../store/sync.js';
-import { hosted } from '../store/host.js';
+import { hosted, mayStayAwake, stayAwake } from '../store/host.js';
 
 const Card = ({ title, note, children, cls }) => html`<section class=${cx('board leafy pref', cls)}>${title && html`<header><h2>${title}</h2>${note && html`<p>${note}</p>`}</header>`}${children}</section>`;
 export function Preferences() {
-  const u = ui.value, [keys, setKeys] = useState(false);
+  const u = ui.value, lit = mayStayAwake.value, [keys, setKeys] = useState(false);
+  useEffect(() => { if (lit === null) stayAwake().then(l => l && l.release()); }, []);          // the switch promises only what is possible here
   return html`<div class="place prefs"><header class="page-head"><div class="head-row"><h1>Preferences</h1></div><p class="lead">How pages look is decided under <button type="button" class="link" onClick=${() => go('appearance')}>Appearance</button>, or while reading, behind the letters <b>Aa</b>.</p></header>
     <div class="pref-grid"><div class="pref-col">
       <${Card} title="While reading">
-        <${Switch} label="Keep the screen on" note=${navigator.wakeLock ? 'It may go dark again after eight minutes without a sign of you.' : 'This browser does not allow it.'} on=${!!navigator.wakeLock && u.awake} disabled=${!navigator.wakeLock} onChange=${v => ui.set({ awake: v })} />
+        <${Switch} label="Keep the screen on" note=${lit !== false ? 'It may go dark again after eight minutes without a sign of you.' : hosted() ? 'Inside Claude a page may not do this. The display setting of your device decides.' : 'This browser does not allow it.'} on=${lit !== false && u.awake} disabled=${lit === false} onChange=${v => ui.set({ awake: v })} />
         ${(!u.keys || matchMedia('(any-hover: hover)').matches) && html`<${Switch} label="Keys for everything" note=${html`Arrows turn pages, B sets a bookmark, and so on. <button type="button" class="link" onClick=${e => { e.preventDefault(); setKeys(true); }}>Show the keys</button>`} on=${u.keys} onChange=${v => ui.set({ keys: v })} />`}
         <div class="pref-line"><span>A new highlight is</span><${Inks} value=${u.ink} onPick=${c => ui.set({ ink: c })} /></div>
         <label class="pick"><span>Goal for a day</span><select value=${String(u.goal || 0)} onChange=${e => ui.set({ goal: +e.target.value })}>${GOALS.map(g => html`<option value=${String(g)}>${g ? `${g} minutes` : 'None'}</option>`)}</select></label>
@@ -57,7 +58,7 @@ function Keeping() {
   useEffect(() => { usage().then(setRoom); navigator.storage && navigator.storage.persisted && navigator.storage.persisted().then(setSafe, () => {}); lastBackup().then(setLast); roomInAccount(); }, [work.value === null, all.length]);
   return html`<${Card} title="Where everything is kept">
     <div class="keep"><${Icon} name="books" size="26" /><div><strong>${db.volatile ? 'Only in this window' : 'On this device'}</strong><p>${db.volatile ? 'The browser refuses storage, as private windows do. When this window closes, everything here is gone.' : `${plural(here, 'document')}, ${plural(notes, 'note or mark', 'notes and marks')}${room && room.used > 1e5 ? `, ${size(room.used)}` : ''}. ${safe ? 'The browser has promised not to clear them.' : 'The browser may clear them if the device runs out of space, or if you clear its data.'}`}</p>${!db.volatile && safe === false && !hosted() && html`<button type="button" class="link" onClick=${() => askToPersist().then(ok => { setSafe(ok); toast(ok ? 'The browser will keep the library' : 'The browser did not agree. It often does once a page is used regularly or added to the home screen.', { ms: 8000 }); })}>Ask it to keep them</button>`}</div></div>
-    ${S && html`<div class="keep"><${Icon} name=${S[0]} size="26" /><div><strong>${S[1]}</strong><p role="status">${a.state === 'on' ? (w > 0 ? `${plural(w, 'change')} on the way.` : 'Places, highlights, notes, collections and presets are in your account, for you alone.') : S[2]}</p>
+    ${S && html`<div class="keep"><${Icon} name=${S[0]} size="26" /><div><strong>${a.state === 'on' && (w > 0 || c) ? 'Your devices are being brought into step' : S[1]}</strong><p role="status">${a.state === 'on' ? (w > 0 ? `${plural(w, 'change')} on the way.` : 'Places, highlights, notes, collections and presets are in your account, for you alone.') : S[2]}</p>
         ${['on', 'late'].includes(a.state) && (a.files === 'full' ? html`<p class="warn-text">There is no more room for files in the account. ${plural(left.length, 'document is', 'documents are')} on this device only.</p>` : a.files === 'none' ? html`<p>The files themselves cannot be kept there from this page. On another device, a document asks for its file once.</p>` : a.files === 'refused' ? html`<p class="warn-text">Some files were not accepted: ${a.words}</p>` : c ? html`<p>Carrying over “${c.name.slice(0, 60)}”${c.p > 0 ? `, ${Math.round(c.p * 100)} %` : ''}${c.left > 1 ? `, ${c.left - 1} more to follow` : ''}.</p>` : left.length && u.files !== false ? html`<p>${plural(left.length, 'document')} not carried over yet.</p>` : null)}
         ${a.usage && a.usage.bytes > 0 && html`<p class="hint">${size(a.usage.bytes)}${a.usage.maxBytes ? ` of ${size(a.usage.maxBytes)}` : ''} used for files.</p>`}
         ${a.state === 'late' && html`<button type="button" class="link" onClick=${() => mirror.again()}>Try now</button>`}</div></div>

@@ -6,9 +6,9 @@ import path from 'node:path';
 import { serve } from './serve.mjs';
 const { chromium } = createRequire('/opt/node-tools/')('playwright');
 export const DEVICES = { phone: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, small: { viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true }, sideways: { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true }, tablet: { viewport: { width: 820, height: 1180 }, isMobile: true, hasTouch: true }, desktop: { viewport: { width: 1360, height: 860 } } };
-export async function app({ device = 'phone', profile, port = 0, scale = 1, base, ...more } = {}) {
+export async function app({ device = 'phone', profile, port = 0, scale = 1, base, bars, ...more } = {}) {
   const site = base ? { url: base, close() {} } : await serve(port), opts = { ...DEVICES[device], deviceScaleFactor: scale, ...more }, log = []; let b = null, ctx;
-  if (profile) ctx = await chromium.launchPersistentContext(profile, { headless: true, ...opts }); else { b = await chromium.launch(); ctx = await b.newContext(opts); }
+  if (profile) ctx = await chromium.launchPersistentContext(profile, { headless: true, ...opts }); else { b = await chromium.launch(bars ? { ignoreDefaultArgs: ['--hide-scrollbars'] } : {}); ctx = await b.newContext(opts); }
   const page = ctx.pages()[0] || await ctx.newPage(); page.setDefaultTimeout(15000);
   page.on('console', m => { if (['error', 'warning'].includes(m.type()) || process.env.LOG) log.push(`${m.type()}: ${m.text()}`.slice(0, 600)); }); page.on('pageerror', e => log.push('uncaught: ' + String(e.stack || e).slice(0, 900)));
   const a = { page, ctx, site, log,

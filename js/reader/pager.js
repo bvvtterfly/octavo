@@ -32,7 +32,7 @@ export class Pager extends Surface {
     this.#finish(); this.look = look; const { w: W, h: H } = this.size(); if (!W || !H) return; this.w = W; this.h = H; const L = look.layout, small = W < 560;
     this.per = L.spread === 'two' || (L.spread === 'auto' && W >= 900 && W > H * 1.12 && H > 420) ? (W >= 620 ? 2 : 1) : 1;
     const gutter = this.per === 2 ? Math.max(48, Math.min(L.mx * 2 + 16, W * .09)) : 0, share = this.per === 2 ? (W - gutter) / 2 + L.mx * .5 : W;
-    const m = this.wear(this.on.el, { width: share }); this.m = m; let w = Math.floor(m.measure); if (this.per === 2) w = Math.min(w, Math.floor((W - gutter - 2 * m.mx) / 2));
+    const m = this.wear(this.on.el, { width: share }); this.m = m; this.box.style.setProperty('--paper-deep', this.on.el.style.getPropertyValue('--paper-deep')); let w = Math.floor(m.measure); if (this.per === 2) w = Math.min(w, Math.floor((W - gutter - 2 * m.mx) / 2));
     const head = L.head ? Math.max(20, Math.min(34, m.fs * 1.5)) : 0, my = Math.max(small ? 14 : 18, Math.min(L.my, H * .14)), room = H - 2 * my - head - 18, lines = Math.max(4, Math.floor(room / m.line)), h = lines * m.line, top = Math.round(my + head + (room - h) * .45);
     this.g = { w, h, gap: this.per === 2 ? gutter : 2 * m.mx, top, step: 0 }; this.g.step = this.per * (w + this.g.gap); const bleed = Math.round(m.line * .4), wide = this.per * w + (this.per - 1) * this.g.gap;
     for (const l of [...this.leaves, this.probe]) {

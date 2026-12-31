@@ -1,5 +1,7 @@
 /* What the surroundings offer. Octavo runs as a plain web page or inside Claude; inside, saving files, the private account
  * store and the file store come from window.claude. Everything here degrades to "not available" without complaint. */
+import { signal } from '../../vendor/signals.js';
+
 export const hosted = () => !!(globalThis.claude && typeof globalThis.claude.use === 'function');
 const asked = new Map();
 /** The named facility, or null. Never waits longer than `ms`. */
@@ -22,3 +24,9 @@ export async function saveFile(filename, data) {
 }
 export async function copyText(text) { try { await navigator.clipboard.writeText(text); return true; } catch { const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0'; (document.querySelector('dialog[open]') || document.body).append(t); t.select(); let ok = false; try { ok = document.execCommand('copy'); } catch { /* refused */ } t.remove(); return ok; } }
 export const safeName = (s, ext) => ((s || 'Octavo').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90) || 'Octavo') + '.' + ext;
+
+/* ---------- keeping the screen on ---------- */
+/** Whether this page may keep the screen on. null: only trying will tell. */
+export const mayStayAwake = signal((() => { if (!navigator.wakeLock) return false; const p = document.featurePolicy; try { return p && p.allowsFeature && !p.allowsFeature('screen-wake-lock') ? false : null; } catch { return null; } })());
+/** Resolves to the lock, or to null where it is refused; from then on nobody asks again. */
+export async function stayAwake() { if (mayStayAwake.peek() === false) return null; try { const l = await navigator.wakeLock.request('screen'); mayStayAwake.value = true; return l; } catch { if (!document.hidden) mayStayAwake.value = false; return null; } }

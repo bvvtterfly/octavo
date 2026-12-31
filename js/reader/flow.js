@@ -28,7 +28,7 @@ export class Flow extends Surface {
   /** Applies a look. The line being read stays where it is on the screen. */
   layout(look) {
     const keep = this.look ? this.#held() || (this.pin = this.#anchor()) : null; this.look = look; const { w, h } = this.size(); this.w = w; this.h = h;
-    this.m = this.wear(this.sheet, { width: this.box.clientWidth || w, height: h }); dress(this.frame, look.page); this.frame.dataset.frame = look.page.frame; this.box.style.setProperty('--ink', look.page.ink); const s = this.sheet.style; s.setProperty('--tall', Math.round(h * 0.82) + 'px'); s.setProperty('--my', look.layout.my + 'px'); s.setProperty('--vh', h + 'px');
+    this.m = this.wear(this.sheet, { width: this.box.clientWidth || w, height: h }); dress(this.frame, look.page); this.frame.dataset.frame = look.page.frame; this.box.style.setProperty('--ink', look.page.ink); this.box.style.setProperty('--paper', look.page.paper); const s = this.sheet.style; s.setProperty('--tall', Math.round(h * 0.82) + 'px'); s.setProperty('--my', look.layout.my + 'px'); s.setProperty('--vh', h + 'px');
     this.inset = Math.min(look.layout.my, 22) + (this.hooks.inset ? this.hooks.inset() : 0);
     this.#remeasure(); if (keep) this.#restore(keep); else this.#window();
   }
