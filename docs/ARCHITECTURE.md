@@ -103,7 +103,9 @@ IndexedDB: `docs` (details, place), `files` (originals), `books` (models), `res`
 log), `kv` (settings, themes, presets, collections, fonts).
 
 * Every write resolves only after its transaction is committed. The place is also journalled synchronously to
-  `localStorage` on `pagehide`, because phones end tabs without warning.
+  `localStorage` on `pagehide`, because phones end tabs without warning. The words of a note are journalled as they are
+  typed (`octavo.note`), and so is a pasted text that has not been made into a document yet (`octavo.draft`): a page that
+  is being closed can no longer finish a write to the database.
 * Removal is soft for 30 days, then only a stub remains, so that another device does not bring the book back.
 * Tabs tell each other what changed (`bus.js`). If storage is refused, the same interface runs in memory and says so.
 * `sync.js` compares this device with the reader's private account storage and carries over whatever is newer, both ways;

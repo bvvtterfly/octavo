@@ -24,9 +24,9 @@ was read from it.
 * **The original.** PDF pages as printed, EPUB with its own design, Word pages, web pages, plain text; alone or beside
   the reading page, both keeping step. Marks appear on both sides.
 * **Type and page.** Fifteen text typefaces, with companions for titles, Arabic, Persian and Hebrew, and your own font
-  files; size, weight, line height, letter and paragraph spacing,
-  alignment, width, margins, indents, headings, quotations, drop capitals, ornaments, paper, colours, borders. Six
-  presets (Academic, Philosophy, Literature, Research papers, Casual, General) and as many of your own as you like.
+  files; size, weight, line height, letter and paragraph spacing, alignment, width, margins, indents, headings,
+  quotations, drop capitals, ornaments, paper, colours, borders. Six presets (Academic, Philosophy, Literature, Research
+  papers, Casual, General) and as many of your own as you like.
 * **Six rooms.** The Old Library, The Literary Journal, The Renaissance, The Academic Study, The Modern Reader and The
   Midnight Reader. The reading page is chosen independently of the room, and any combination can be saved.
 * **Tools.** Highlights in five colours, notes, tags, bookmarks, search in a book and in all notes, contents, chapter
@@ -45,7 +45,8 @@ was read from it.
 * **Copy-protected e-books** cannot be opened, and old `.doc` files have to be saved as `.docx` first.
 * **Browsers may clear their storage**, phones especially when space is short. That is what the account copy and the
   backups are for.
-* Inside claude.ai the page needs a connection to open; the copy on your own server does not.
+* Inside claude.ai the page needs a connection to open and may not keep the screen on; the copy on your own server
+  opens without a connection and may.
 * The Word view shows the pages closely but not to the hair: line breaks can differ from Word's own.
 
 ## Finding one's way in the files
