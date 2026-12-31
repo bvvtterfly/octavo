@@ -48,20 +48,23 @@ export class Session {
   }
   /** Shows the book in an element, and keeps it dressed as the settings say. */
   mount(stage) {
+    if (this.surface && this.surface === this.view) this.#yield();                                        // the original had the lead until now
     this.host = stage; const off = effect(() => { const l = this.look.value; untracked(() => this.#dress(l)); });
     return () => { off(); if (this.surface && this.surface !== this.view) { this.surface.destroy(); this.surface = null; } this.host = null; };
   }
   /** The original takes the place of the page: contents, search, bookmarks and reading time go on as before. */
   adopt(view) {
     view.hooks = { ...view.hooks, moved: p => this.#moved(p), settled: p => this.#settled(p) }; this.view = this.surface = view; view.goTo(this.start); this.#moved(view.place()); view.focus();
-    return () => { if (this.surface !== view) return; if (!view.dead) this.#moved(view.place()); this.start = this.place.peek(); this.surface = null; };
+    return () => { if (this.surface === view) this.#yield(); };
   }
+  /** The original gives the lead back; the page goes on where it stood. */
+  #yield() { if (!this.surface.dead) this.#moved(this.surface.place()); this.start = this.place.peek(); this.surface = null; }
   /** What is selected, on the page or in the original. */
   selected() { return (this.surface && this.surface.selection()) || (this.view && this.view !== this.surface && this.view.selection()) || null; }
   async #dress(l) {
     const t = l.type, faces = [t.face, t.heads, t.weight, t.arab].join(), turn = this.turning = (this.turning || 0) + 1; if (faces !== this.faces) { await fontsReady(t, this.book.sample, this.book, this.faces ? 1200 : 2500); if (turn !== this.turning || !this.host || this.closed) return; this.faces = faces; }
     if (this.surface && (this.surface.kind === 'pages') !== (l.layout.flow === 'pages')) { this.start = this.surface.place(); this.surface.destroy(); this.surface = null; }
-    if (this.surface) { if (this.frame) return; this.frame = requestAnimationFrame(() => { this.frame = 0; if (this.surface && !this.closed) { this.surface.layout(this.look.peek()); this.#moved(this.surface.place()); } }); return; }
+    if (this.surface) { if (this.frame) return; this.frame = requestAnimationFrame(() => { this.frame = 0; if (this.surface && this.surface !== this.view && !this.closed) { this.surface.layout(this.look.peek()); this.#moved(this.surface.place()); } }); return; }
     const S = l.layout.flow === 'pages' ? Pager : Flow; this.surface = new S(this.host, this.book, {
       spans: b => this.spans.get(b), picture: i => this.pics.fill(i), moved: p => this.#moved(p), settled: p => this.#settled(p), tap: e => this.tapped && this.tapped(e), act: (k, d, e) => this.act && this.act(k, d, e), edge: d => this.onEdge(d), roof: () => this.roof ? this.roof() : 0, counted: n => { this.pages.value = n; },
     });

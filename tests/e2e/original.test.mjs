@@ -1,5 +1,5 @@
 /* The original beside the reading page: every format, both sides in step, marks on both, and hostile files kept harmless. */
-import { describe, it } from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url'; import { app } from '../tools/app.mjs'; import { epub, docx, web, plain, prose, SQUARE } from '../tools/books.mjs';
+import { describe, it } from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { fileURLToPath } from 'node:url'; import { app } from '../tools/app.mjs'; import { epub, docx, web, plain, prose, SQUARE } from '../tools/books.mjs';
 const DOCS = fileURLToPath(new URL('../docs/', import.meta.url)), many = (n, from = 0, words) => [...Array(n).keys()].map(k => prose(from + k, words));
 
 /** The app with some documents in it, and a few ways to look at the open one. */
@@ -52,7 +52,28 @@ describe('the original', { concurrency: 3 }, () => {
         await P.evaluate(() => { S().clearFind(); V().toPage(4); }); await P.waitForTimeout(500); assert.equal(await P.evaluate(() => V().room.value.i), 4); await P.keyboard.press('b'); await P.waitForTimeout(300); assert.equal(await P.evaluate(() => S().bookmark.value !== null && S().marks.value.some(m => m.kind === 'bm')), true);
       });
       await t.test('larger, smaller, and back to a fit', async () => { if (!await P.locator('.org-tools.on').count()) await P.keyboard.press('Escape'); await P.waitForSelector('.org-tools.on'); const z = () => P.evaluate(() => V().zoom.value), a = await z(); await P.locator('.org-tools button[aria-label="Larger"]').click(); await P.waitForTimeout(200); const b = await z(); assert.ok(b > a); await P.locator('.org-tools button[aria-label="Smaller"]').click(); await P.locator('.org-tools button[aria-label="Smaller"]').click(); await P.waitForTimeout(200); assert.ok(await z() < b); await P.locator('.org-zoom').click(); await P.locator('.menu button', { hasText: 'Whole page' }).click(); await P.waitForTimeout(300); const h = await P.evaluate(() => { const v = V(); return v.pages[0].h * v.zoom.value <= v.box.clientHeight; }); assert.ok(h); });
+      await t.test('a message never lies on the tools', async () => {
+        for (const size of [[390, 844], [820, 1180], [1360, 860]]) { await P.setViewportSize({ width: size[0], height: size[1] }); await P.waitForTimeout(500); for (const how of ['original', 'compare']) { await P.evaluate(m => { S().mode.value = m; }, how); await P.waitForSelector(`.reader[data-mode="${how}"]`); await P.waitForTimeout(700); if (!await P.locator('.reader[data-bars="on"]').count()) await P.keyboard.press('Escape'); await P.waitForSelector('.org-tools.on'); await P.waitForTimeout(350);
+          const covered = await P.evaluate(async () => { const T = await import(new URL('js/ui/parts.js', document.baseURI).href); T.toast('Bookmark removed', { undo() {}, ms: 900 }); await new Promise(r => setTimeout(r, 420)); const t = document.querySelector('.toast').getBoundingClientRect(); return [...document.querySelectorAll('.bar button, .bar input, .org-tools button')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.left < t.right && r.right > t.left && r.top < t.bottom && r.bottom > t.top; }).map(e => e.getAttribute('aria-label') || e.innerText); }); assert.deepEqual(covered, [], `${size} ${how}`); await P.waitForFunction(() => !document.querySelector('.toast')); } }
+        await P.setViewportSize({ width: 1360, height: 860 });
+      });
       await t.test('turned pages and right-to-left text', async () => { for (const n of ['rotated.pdf', 'golestan.pdf']) { await x.open(n); const s = await x.see(); assert.ok(s.visible || s.p.at === 0, n + JSON.stringify(s)); assert.ok(await P.evaluate(() => V().pages.some(p => p.drawn > 0)), n + ' is drawn'); } assert.deepEqual([await P.locator('.org-page').innerText(), await P.locator('.sheet-n').first().innerText(), await P.locator('.chunk .pg').first().getAttribute('data-l')], ['p. 1 of 6', '1', '1'], 'pages without numbers are counted'); });
+      assert.deepEqual(x.bad(), []);
+    } finally { await x.a.close(); }
+  });
+
+  it('from every view to every other', async () => {
+    const x = await room([{ name: 'litcrit.pdf', mimeType: 'application/pdf', buffer: fs.readFileSync(DOCS + 'litcrit.pdf') }, epub('Long book', 14, 12), docx('Letter', 60), web('Article', `<article><h1>An Article</h1>${many(40, 700).map(p => `<p>${p}</p>`).join('')}</article>`), plain('Notes', many(60, 900).join('\n\n'))], 'phone'), { P } = x;
+    const press = async n => { for (let i = 0; i < 3 && !await P.locator('.reader[data-bars="on"]').count(); i++) { await P.keyboard.press('Escape'); await P.waitForTimeout(350); } await P.locator('.bar.bottom button').filter({ hasText: n }).last().click(); await P.waitForTimeout(800); };
+    try {
+      for (const name of ['litcrit.pdf', 'Long book.epub', 'Letter.docx', 'Article.html', 'Notes.txt']) {
+        await x.open(name, 'o', { b: 20, o: 0 }); const at = await P.evaluate(() => S().place.value.at);
+        for (const to of ['Side by side', 'Original', 'Reading', 'Side by side', 'Reading']) {
+          if (to === 'Side by side' || to === 'Original' || await P.locator('.reader').getAttribute('data-mode') !== 'read') { if (await P.locator('.reader').getAttribute('data-mode') === 'read') { await P.keyboard.press('v'); await P.waitForTimeout(900); } else await press(to); }
+          const r = await P.evaluate(() => { const s = S(), st = document.querySelector('.stage'); return { mode: s.mode.value, words: st ? st.innerText.trim().length : -1, at: s.place.value.at, lead: s.surface === s.view }; });
+          if (to === 'Original') assert.ok(r.mode === 'original' && r.words === -1 && r.lead, `${name}: ${to} ${JSON.stringify(r)}`); else assert.ok(r.mode === (to === 'Reading' ? 'read' : 'compare') && r.words > 200 && !r.lead, `${name}: ${to} ${JSON.stringify(r)}`); assert.ok(Math.abs(r.at - at) < 1500, `${name}: ${to} keeps the place, ${at} ${r.at}`);
+        }
+      }
       assert.deepEqual(x.bad(), []);
     } finally { await x.a.close(); }
   });

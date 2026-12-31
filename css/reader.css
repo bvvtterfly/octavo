@@ -61,5 +61,6 @@
 .reader[data-mode="compare"] .desk > * + * { box-shadow: -1px 0 0 var(--u-rule); } @media (max-width: 899px) and (orientation: portrait) { .reader[data-mode="compare"] .desk { flex-direction: column; } .reader[data-mode="compare"] .desk > * + * { box-shadow: 0 -1px 0 var(--u-rule); } }
 
 /* cards and messages stand above the bar, never on its tools */
-.reader[data-bars="on"] ~ .jobs { bottom: calc(var(--foot, 64px) + 10px); } .reader[data-bars="off"] ~ .jobs { bottom: calc(14px + var(--safe-b)); } .reader[data-bars="on"][data-mode="read"] ~ .toasts { bottom: calc(var(--foot, 64px) + 12px); }
+.reader[data-bars="on"] ~ .jobs { bottom: calc(var(--foot, 64px) + 10px); } .reader[data-bars="off"] ~ .jobs { bottom: calc(14px + var(--safe-b)); } .reader[data-bars="on"] ~ .toasts { bottom: calc(var(--foot, 64px) + 12px); }
+.reader[data-bars="on"]:not([data-mode="read"]) ~ :is(.jobs, .toasts) { bottom: calc(var(--foot, 64px) + 68px); }          /* and above the handles of the original */
 @media (max-width: 759px) { .jobs ~ .toasts { margin-bottom: 78px; } }
