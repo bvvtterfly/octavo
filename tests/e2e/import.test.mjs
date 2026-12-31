@@ -1,6 +1,6 @@
 /* What the importers make of one document of every kind (tests/tools/samples.mjs): nothing may be lost, and what is lost
  * must be named. PDF has its own tests with known texts in tests/unit/pdf.test.mjs. */
-import test from 'node:test'; import assert from 'node:assert/strict'; import { browser } from '../tools/browser.mjs'; import * as D from '../tools/samples.mjs';
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { browser } from '../tools/browser.mjs'; import { app } from '../tools/app.mjs'; import * as D from '../tools/samples.mjs';
 
 test('every kind of text survives', async t => {
   const x = await browser(); await x.page.goto(x.site.url + 'tests/blank.html');
@@ -22,4 +22,11 @@ test('every kind of text survives', async t => {
     });
     assert.deepEqual(x.log.filter(l => !/404/.test(l)), []);
   } finally { await x.close(); }
+});
+
+test('a book that is opened too early opens by itself when it has been read', { timeout: 40000 }, async () => {
+  const a = await app({ device: 'phone' }), P = a.page; try {
+    await a.open(); await P.evaluate(async b64 => { const L = await import(new URL('js/store/library.js', document.baseURI).href), s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); L.importFiles([new File([u], 'early.pdf')]); for (;;) { const d = [...L.docs.value.values()].find(d => d.name === 'early.pdf' && d.state === 'importing'); if (d) { location.hash = 'book-' + d.id; return; } await new Promise(r => setTimeout(r, 5)); } }, fs.readFileSync(new URL('../docs/litcrit.pdf', import.meta.url)).toString('base64'));
+    await P.getByText('still being read').waitFor(); await P.waitForSelector('.stage[data-ready="1"]'); assert.match(await P.locator('.bar-title strong').innerText(), /Sayer/); assert.deepEqual(a.log, []);
+  } finally { await a.close(); }
 });

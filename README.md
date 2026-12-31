@@ -26,7 +26,7 @@ was read from it.
 * **Type and page.** Fifteen text typefaces, with companions for titles, Arabic, Persian and Hebrew, and your own font
   files; size, weight, line height, letter and paragraph spacing, alignment, width, margins, indents, headings,
   quotations, drop capitals, ornaments, paper, colours, borders. Six presets (Academic, Philosophy, Literature, Research
-  papers, Casual, General) and as many of your own as you like.
+  papers, Casual, Everyday) and as many of your own as you like.
 * **Six rooms.** The Old Library, The Literary Journal, The Renaissance, The Academic Study, The Modern Reader and The
   Midnight Reader. The reading page is chosen independently of the room, and any combination can be saved.
 * **Tools.** Highlights in five colours, notes, tags, bookmarks, search in a book and in all notes, contents, chapter

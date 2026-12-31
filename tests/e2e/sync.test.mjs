@@ -28,6 +28,11 @@ test('two devices share a library through the account', { timeout: 110000 }, asy
       await C.run(id => U.openBook(id), pdf); await C.page.waitForSelector('.stage[data-ready="1"]'); const r = await C.run(async id => ({ s: L.doc(id).state, pos: L.doc(id).pos, f: !!(await D.db.get('files', id)), marks: document.querySelectorAll('.chunk .hl').length }), pdf); assert.equal(r.s, undefined); assert.equal(r.f, true); assert.ok(r.marks > 0, 'the highlight is on the page');
       await C.run(() => U.go('home')); const w = await C.run(async id => { await L.fetchDocument(id); return (await L.model(id)).blocks.map(b => b.h).join(' ').includes('of no importance'); }, txt); assert.equal(w, true, 'what travelled inside JSON comes out whole');
     });
+    await t.test('a page left inside a book opens it on a device that knows nothing yet', async () => {
+      const ctx = await b.newContext(DEVICES.phone); await acc.attach(ctx); const p = await ctx.newPage(); p.setDefaultTimeout(15000); await p.goto(site.url + '#book-' + pdf); await p.waitForSelector('.stage[data-ready="1"]'); assert.match(await p.locator('.bar-title strong').innerText(), /Sayer/);
+      await p.evaluate(() => { location.hash = 'book-nosuchbook'; }); await p.getByRole('heading', { name: 'Not in the library' }).waitFor(); await ctx.close();
+      const slow = await b.newContext(DEVICES.phone); await acc.attach(slow); await slow.addInitScript(() => { const use = window.claude.use; window.claude = { use: async n => { await new Promise(r => setTimeout(r, 1500)); return use(n); } }; }); const q = await slow.newPage(); q.setDefaultTimeout(15000); await q.goto(site.url + '#book-' + pdf); await q.getByText('Looking for it in your account').waitFor(); assert.equal(await q.getByRole('heading').count(), 0); await q.waitForSelector('.stage[data-ready="1"]'); await slow.close();
+    });
     await t.test('changes go both ways, and the later one stays', async () => {
       await C.run(async () => { const m = M.live.value[0]; await M.editMark(m.id, { n: 'because' }); Y.mirror.push(); }); await until(() => A.run(() => M.live.value[0].n === 'because'), 'the note to come back');
       await A.run(async id => { await L.patch(id, { title: 'Of Poetry' }); Y.mirror.push(); }, pdf); await until(() => C.run(id => L.doc(id).title === 'Of Poetry', pdf), 'the new title');

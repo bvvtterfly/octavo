@@ -8,7 +8,8 @@ import { MarkCard, MarkLine, Inks, discard } from './marks.js';
 import { headline, troubles } from './report.js';
 import { Details, unfinish } from './details.js';
 import { exportNotes } from './export.js';
-import { copyText } from '../store/host.js';
+import { copyText, hosted } from '../store/host.js';
+import { account } from '../store/sync.js';
 import { Session } from '../reader/session.js';
 import { dress } from '../reader/look.js';
 import { quiet } from '../reader/surface.js';
@@ -26,14 +27,16 @@ export const reading = { session: null };
 export function Reader({ id }) {
   const s = useMemo(() => { const d = computed(() => docs.value.get(id)); return new Session(id, { look: lookOf(d) }); }, [id]);
   useEffect(() => { reading.session = s; s.open(takeAim(id)); return () => { if (reading.session === s) reading.session = null; s.close(); }; }, [s]);
-  const st = s.state.value; if (st === 'ready') return html`<${Room} s=${s} />`;
-  const d = s.doc.value; return html`<div class="reader waiting"><div class="waiting-card">${st === 'trouble' ? html`<${Trouble} s=${s} d=${d} />` : st === 'importing' ? html`<p>This document is still being read.</p><${Btn} onClick=${() => go(before.value)}>Back to the library<//>` : html`<${Slow} text=${s.stage.value || 'Opening'} />`}</div></div>`;
+  const st = s.state.value, d = s.doc.value, lost = st === 'trouble' && !!s.trouble.value && !!s.trouble.value.gone, a = account.value, here = !!d && !d.purged && d.state !== 'importing';
+  useEffect(() => { if ((lost || st === 'importing') && here) { s.trouble.value = null; s.state.value = 'opening'; s.open(takeAim(id)); } }, [lost, st, here]);          // it was read to the end, or it has just arrived from the account
+  if (st === 'ready') return html`<${Room} s=${s} />`; const asked = lost && hosted() && ui.value.sync !== false && !a.trouble && ['none', 'opening'].includes(a.state);
+  return html`<div class="reader waiting"><div class="waiting-card">${asked ? html`<${Slow} text="Looking for it in your account" />` : st === 'trouble' ? html`<${Trouble} s=${s} d=${d} late=${lost && a.state === 'late'} />` : st === 'importing' ? html`<p>This document is still being read. It opens as soon as that is done.</p><${Btn} onClick=${() => go(before.value)}>Back to the library<//>` : html`<${Slow} text=${s.stage.value || 'Opening'} />`}</div></div>`;
 }
 /** Shows a message only when opening takes noticeably long. */
 function Slow({ text }) { const [late, set] = useState(false); useEffect(() => { const t = setTimeout(() => set(true), 450); return () => clearTimeout(t); }, []); return late ? html`<div class="sheet-fold" aria-hidden="true"><i></i><i></i></div><p role="status">${text} …</p>` : null; }
-function Trouble({ s, d }) {
+function Trouble({ s, d, late }) {
   const t = s.trouble.value, [busy, setBusy] = useState(false); const again = async () => { setBusy(true); try { await reread(s.id); s.state.value = 'opening'; s.trouble.value = null; s.open(); } catch (e) { toast(e.message, { kind: 'bad' }); setBusy(false); } };
-  return html`<${Icon} name="warn" size="34" /><h1>${t.gone ? 'Not in the library' : 'This document could not be opened'}</h1><p>${t.text}</p><div class="row center">${t.absent ? html`<${Btn} kind="primary" icon="plus" onClick=${() => pickFiles({ then: ids => { if (!ids.includes(s.id)) { if (ids.length) toast('That is a different file. It was added to the library as a document of its own.'); return; } s.trouble.value = null; s.state.value = 'opening'; s.open(); } })}>Choose the file …<//>` : !t.gone && html`<${Btn} kind="primary" busy=${busy} icon="refresh" onClick=${again}>${d && d.state === 'away' ? 'Try again' : 'Read the file again'}<//>`}<${Btn} onClick=${() => go(before.value === 'home' ? 'home' : before.value)}>Back<//></div>`;
+  return html`<${Icon} name="warn" size="34" /><h1>${late ? 'Not on this device' : t.gone ? 'Not in the library' : 'This document could not be opened'}</h1><p>${late ? 'Your account cannot be reached at the moment. If the document is there, it opens here as soon as it can be fetched.' : t.text}</p><div class="row center">${t.absent ? html`<${Btn} kind="primary" icon="plus" onClick=${() => pickFiles({ then: ids => { if (!ids.includes(s.id)) { if (ids.length) toast('That is a different file. It was added to the library as a document of its own.'); return; } s.trouble.value = null; s.state.value = 'opening'; s.open(); } })}>Choose the file …<//>` : !t.gone && html`<${Btn} kind="primary" busy=${busy} icon="refresh" onClick=${again}>${d && d.state === 'away' ? 'Try again' : 'Read the file again'}<//>`}<${Btn} onClick=${() => go(before.value === 'home' ? 'home' : before.value)}>Back<//></div>`;
 }
 
 /* ---------- the room ---------- */
