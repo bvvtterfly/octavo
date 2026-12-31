@@ -68,6 +68,8 @@ was read from it.
     node --test tests/e2e/sync.test.mjs          two devices and one account; backups
     node --test tests/e2e/fonts.test.mjs         one's own typefaces
     node --test tests/e2e/standalone.test.mjs    the copy for a server of one's own, without a connection
+    node tests/e2e/sweep.mjs phone home,library  presses every control in turn and reports errors and stray values
+    node tests/e2e/sweep.mjs desktop walk:7      the same in random order; the number makes it repeatable
 
 The tests in `tests/e2e` need Playwright with Chromium; they look for it in `/opt/node-tools`, change that line in
 `tests/tools/app.mjs` if yours is elsewhere. The other browsers have not been tested automatically.
