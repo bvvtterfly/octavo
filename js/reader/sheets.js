@@ -59,7 +59,7 @@ export class Sheets extends Facsimile {
   /** Makes and drops sheets, and orders drawings. */
   window(rested) {
     if (this.dead || !this.ready) return; const y = this.box.scrollTop, h = this.box.clientHeight, near = p => p.y + p.h * this.z > y - h * 1.2 && p.y < y + h * 2.2, far = p => p.y + p.h * this.z < y - h * 4 || p.y > y + h * 5;
-    for (let i = Math.max(0, this.#pageAt(y - h * 1.2).i - 1); i < this.pages.length && this.pages[i].y < y + h * 2.2; i++) { const p = this.pages[i]; if (!p.el && near(p)) { p.el = el('div', 'sheet', this.bed); p.el.dataset.p = i; const g = this.book.pages[i]; el('span', 'sheet-n', p.el).textContent = g.n || i + 1; this.#set(p); } }
+    for (let i = Math.max(0, this.#pageAt(y - h * 1.2).i - 1); i < this.pages.length && this.pages[i].y < y + h * 2.2; i++) { const p = this.pages[i]; if (!p.el && near(p)) { p.el = el('div', 'sheet', this.bed); p.el.dataset.p = i; el('span', 'sheet-n', p.el).textContent = this.book.sheetName(i); this.#set(p); } }
     for (const p of this.pages) if (p.el && far(p) && !this.#held(p)) this.#drop(p); const m = this.#pageAt(y + h * .4).i; if (m !== this.now) { this.now = m; this.room.value = { i: m, n: this.pages.length }; }
     clearTimeout(this.order); this.order = setTimeout(() => this.#pump(), rested ? 0 : 90); if (this.job && !near(this.job.p)) this.job.stop.abort();
   }

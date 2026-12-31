@@ -9,7 +9,9 @@ const FOLD = { 'ſ': 's', 'ﬁ': 'fi', 'ﬂ': 'fl', 'ﬀ': 'ff', 'ﬃ': 'ffi', '
 
 export class Book {
   constructor(model, doc) {
-    Object.assign(this, { model, doc, id: doc.id, blocks: model.blocks, notes: model.notes || {}, pages: model.pages || [], rtl: !!(doc.rtlForce ?? model.rtl), lang: model.lang || doc.lang || '' });
+    Object.assign(this, { model, doc, id: doc.id, blocks: model.blocks, notes: model.notes || {}, pages: model.pages || [], counted: false, rtl: !!(doc.rtlForce ?? model.rtl), lang: model.lang || doc.lang || '' });
+    // a PDF without a number on any page is counted from its first one; a single page without a number, such as a title page, stays without
+    if (doc.format === 'pdf' && this.pages.length && !this.pages.some(g => g.n)) { this.counted = true; this.pages = this.pages.map((g, i) => ({ ...g, n: String(i + 1) })); }
     const n = this.blocks.length; this.starts = new Float64Array(n + 1); this.texts = new Array(n);
     let at = 0; for (let i = 0; i < n; i++) { this.starts[i] = at; at += textOf(this.blocks[i].h || '').length + 1; } this.starts[n] = at; this.chars = Math.max(1, at);
     const sample = this.blocks.slice(0, 400).map((b, i) => this.text(i)).join(' ').slice(0, 30000), share = re => (sample.match(re) || []).length / Math.max(1, (sample.match(/\p{L}/gu) || []).length);
@@ -68,7 +70,9 @@ export class Book {
   /* ---------- the printed page ---------- */
   pageAt(p) { if (!this.pages.length) return null; const at = this.abs(p); this.pageStarts ??= this.pages.map(g => g.b === null ? -1 : this.starts[g.b] + (g.o || 0)); let lo = 0, hi = this.pages.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (this.pageStarts[m] <= at) lo = m; else hi = m - 1; } return { i: lo, n: this.pages[lo].n }; }
   pagePos(i) { const g = this.pages[i]; return g ? { b: g.b || 0, o: g.o || 0 } : null; }
-  findPage(label) { const l = String(label).trim().toLowerCase(); let i = this.pages.findIndex(g => String(g.n).toLowerCase() === l); if (i < 0 && /^\d+$/.test(l) && this.doc.format === 'pdf' && +l >= 1 && +l <= this.pages.length) i = +l - 1; return i; }
+  /** What a page of the original is called: by its printed number, or else by its place in the file. */
+  sheetName(i) { const g = this.pages[i]; return g && g.n ? String(g.n) : `sheet ${i + 1}`; }
+  findPage(label) { const l = String(label).trim().toLowerCase(); let i = this.pages.findIndex(g => g.n && String(g.n).toLowerCase() === l); if (i < 0 && /^\d+$/.test(l) && this.doc.format === 'pdf' && +l >= 1 && +l <= this.pages.length) i = +l - 1; return i; }
 
   /* ---------- finding ---------- */
   static fold(s) {        // letters without accents and case, with a map back to the original offsets
