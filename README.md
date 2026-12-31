@@ -23,7 +23,8 @@ was read from it.
   capitals and bibliographies survive. Notes open where their number stands.
 * **The original.** PDF pages as printed, EPUB with its own design, Word pages, web pages, plain text; alone or beside
   the reading page, both keeping step. Marks appear on both sides.
-* **Type and page.** 20 typefaces and your own font files, size, weight, line height, letter and paragraph spacing,
+* **Type and page.** Fifteen text typefaces, with companions for titles, Arabic, Persian and Hebrew, and your own font
+  files; size, weight, line height, letter and paragraph spacing,
   alignment, width, margins, indents, headings, quotations, drop capitals, ornaments, paper, colours, borders. Six
   presets (Academic, Philosophy, Literature, Research papers, Casual, General) and as many of your own as you like.
 * **Six rooms.** The Old Library, The Literary Journal, The Renaissance, The Academic Study, The Modern Reader and The
@@ -73,5 +74,5 @@ The tests in `tests/e2e` need Playwright with Chromium; they look for it in `/op
 ## Licences
 
 The libraries in `vendor/` (PDF.js, docx-preview, DOMPurify, Preact, Signals, HTM, fflate) and the typefaces in `fonts/`
-are free; the notices stand in `vendor/LICENSES.txt` and `fonts/LICENSES.txt`. The six pieces in `library/` are in the
-public domain.
+are free; the notices stand in `vendor/LICENSES.txt` and `fonts/LICENSES.txt`. The six pieces in `library/` (web pages
+under the name .txt, so that no server alters them) are in the public domain and come from Standard Ebooks.

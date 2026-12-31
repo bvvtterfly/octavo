@@ -14,11 +14,11 @@ export const PIECES = [
   { id: 'aurelius-meditations', title: 'Meditations, Books II and III', author: 'Marcus Aurelius', year: '', mins: 23, note: 'Notes to himself, with the translator’s notes.', cover: { kind: 'vellum', set: 0, form: 0 } },
   { id: 'emerson-circles', title: 'Circles', author: 'Ralph Waldo Emerson', year: '1841', mins: 21, note: 'Around every circle another can be drawn.', cover: { kind: 'marbled', set: 1, form: 0 } },
 ];
-const fileOf = p => p.title + '.html';
+const fileOf = p => p.title + '.html';          // web pages, kept as .txt so that no server adds anything to them
 /** The document a piece has become, if it was borrowed. */
 export const lent = p => shelfDocs.value.find(d => d.name === fileOf(p));
 export async function borrow(p, cols) {
-  const r = await fetch(new URL(`../../library/${p.id}.html`, import.meta.url)); if (!r.ok) throw new Error('This piece could not be fetched. Is there a connection?');
+  const r = await fetch(new URL(`../../library/${p.id}.txt`, import.meta.url)); if (!r.ok) throw new Error('This piece could not be fetched. Is there a connection?');
   const [id] = await take([{ name: fileOf(p), bytes: new Uint8Array(await r.arrayBuffer()) }], { cols }); return id;
 }
 /** compact: only what is not in the library yet. onOpen: stay with the list after borrowing, and say when a piece is opened. */

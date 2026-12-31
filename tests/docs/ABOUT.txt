@@ -1,0 +1,8 @@
+Documents and fonts for the tests.
+
+litcrit, twocol, keats      Set in LaTeX for these tests; the .truth.json files hold their real structure. The texts are by
+                            Emerson, Nietzsche and Keats (public domain), the scholarly frame around them is invented.
+golestan                    Saadi's preface, set for these tests.
+rotated, scan-bad           Made for these tests: a turned page, and a scan with a useless text layer.
+Proof-*                     Font files cut from EB Garamond (SIL Open Font License) and Latin Modern (GUST Font License),
+                            under other names, to test the adding of one's own fonts.

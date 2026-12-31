@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes the pieces of the lending shelf, library/*.html, from Standard Ebooks sources (CC0).
+"""Makes the pieces of the lending shelf, library/*.txt, from Standard Ebooks sources (CC0).
 Usage: python3 -I tools/build_starters.py <folder with se-emerson, se-keats, se-nietzsche, se-aurelius, se-woolf>"""
 import re, sys, os, html
 SRC = sys.argv[1]; OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'library'); os.makedirs(OUT, exist_ok=True)
@@ -28,7 +28,7 @@ def piece(name, title, author, year, parts, notes=None, about=''):
         b += '\n<section epub:type="endnotes" role="doc-endnotes"><h2>Notes</h2><ol>' + '\n'.join(items) + '</ol></section>'
     t = lambda s: html.escape(s, quote=True)
     out = f'<!DOCTYPE html>\n<html xmlns:epub="http://www.idpf.org/2007/ops" lang="en"><head><meta charset="utf-8"><title>{t(title)}</title><meta name="author" content="{t(author)}"><meta name="date" content="{year}"><meta name="description" content="{t(about)}"><style>{CSS}</style></head>\n<body><article><h1>{t(title)}</h1><p class="byline">{t(author)}</p>\n{tidy(b)}\n</article></body></html>\n'
-    p = os.path.join(OUT, name + '.html'); open(p, 'w', encoding='utf8').write(out); words = len(re.sub(r'<[^>]+>', ' ', b).split()); print(name, os.path.getsize(p) // 1000, 'kB', words, 'words', len(used), 'notes')
+    p = os.path.join(OUT, name + '.txt'); open(p, 'w', encoding='utf8').write(out); words = len(re.sub(r'<[^>]+>', ' ', b).split()); print(name, os.path.getsize(p) // 1000, 'kB', words, 'words', len(used), 'notes')
 
 def essay(book, f):      # the section's own title is the title of the piece
     x = re.sub(r'<h2 epub:type="title"[^>]*>.*?</h2>', '', body(text(book, f)), count=1, flags=re.S); return [re.sub(r'<(/?)article\b', r'<\1section', x)]

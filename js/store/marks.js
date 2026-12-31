@@ -11,7 +11,14 @@ const show = (...l) => { const m = new Map(marks.peek()); for (const x of l) m.s
 export const COLOURS = ['saffron', 'verdigris', 'madder', 'lapis', 'heather'];
 export const COLOUR_NAMES = { saffron: 'Saffron', verdigris: 'Verdigris', madder: 'Rose madder', lapis: 'Lapis', heather: 'Heather' };
 
-export async function loadMarks() { const l = await db.all('marks'); marks.value = new Map(l.map(m => [m.id, m])); }
+export async function loadMarks() { const l = await db.all('marks'); marks.value = new Map(l.map(m => [m.id, m])); await catchUp(); }
+
+/* What is being written in a note is kept at once, outside the database: a page that is suddenly closed or reloaded can no longer finish a write there. */
+const PEN = 'octavo.note', pen = () => { try { return JSON.parse(localStorage.getItem(PEN)); } catch { return null; } };
+export function penNote(id, n, tags) { try { localStorage.setItem(PEN, JSON.stringify({ id, n, tags, t: Date.now() })); } catch { /* blocked: the note is saved half a second later anyway */ } }
+const words = (n, tags) => ({ n: n.trim() ? n : undefined, tags: tags.split(',').map(x => x.trim().replace(/^#/, '')).filter(Boolean) });
+export async function writeNote(id, n, tags) { const m = await editMark(id, words(n, tags)), p = pen(); if (m && p && p.id === id && p.n === n && p.tags === tags) try { localStorage.removeItem(PEN); } catch { /* blocked */ } return m; }
+async function catchUp() { const p = pen(), m = p && marks.peek().get(p.id); if (!p) return; if (m && !m.x && p.t > (m.t || 0)) await writeNote(p.id, p.n || '', p.tags || ''); try { localStorage.removeItem(PEN); } catch { /* blocked */ } }
 listen(async ({ store, key }, other) => { if (other && store === 'marks') { const m = await db.get('marks', key); if (m) show(m); } });
 
 const inOrder = (a, b) => (a.at || 0) - (b.at || 0) || a.ct - b.ct;
