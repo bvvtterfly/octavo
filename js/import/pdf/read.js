@@ -132,9 +132,10 @@ export async function readPage(page, index, ctx) {
     }
     let s = it.str; for (const [f, bad, good] of raw.fixes || []) if (f === it.fontName && s.includes(bad)) s = s.replaceAll(bad, good);
     const c = solid(s); raw.chars += c;
+    const g = it.gaps && it.gaps.length === [...s].reduce((k, ch) => k + (SPACE.test(ch) ? 0 : ch.length), 0) ? Int16Array.from(it.gaps) : null;
     raw.items.push({
       n: n++, s, x: m[4], y: m[5], w: it.width, z: size, f: it.fontName, d: it.dir === 'rtl' ? 1 : 0,
-      a: Math.atan2(m[1], m[0]), c, r: [...open].reverse().find(Boolean) || null,
+      a: Math.atan2(m[1], m[0]), c, r: [...open].reverse().find(Boolean) || null, g,
     });
   }
   try {
