@@ -3,9 +3,11 @@
  * A position is { b, o }: block index and character offset in the block's text. `at` is the same place as one number,
  * counted in characters from the beginning, which is what progress and sorting use. */
 import { textOf, plain } from '../import/inline.js';
+import { divisionOf } from '../import/divisions.js';
+import { letters, Passage } from './letters.js';
 
 const LONG = 90000, CHUNK = 12000;
-const FOLD = { 'ſ': 's', 'ﬁ': 'fi', 'ﬂ': 'fl', 'ﬀ': 'ff', 'ﬃ': 'ffi', 'ﬄ': 'ffl', 'æ': 'ae', 'œ': 'oe', 'ß': 'ss', 'ø': 'o', 'ł': 'l', 'đ': 'd', 'ı': 'i', '’': "'", '‘': "'", '“': '"', '”': '"', '«': '"', '»': '"', '–': '-', '—': '-', '‑': '-', '\u00a0': ' ', '\n': ' ', '\t': ' ', 'ي': 'ی', 'ى': 'ی', 'ك': 'ک', 'ة': 'ه', 'أ': 'ا', 'إ': 'ا', 'آ': 'ا', 'ؤ': 'و', 'ئ': 'ی', '\u200c': '', '\u0640': '' };
+const FOLD = { 'ſ': 's', 'ﬁ': 'fi', 'ﬂ': 'fl', 'ﬀ': 'ff', 'ﬃ': 'ffi', 'ﬄ': 'ffl', 'æ': 'ae', 'œ': 'oe', 'ß': 'ss', 'ø': 'o', 'ł': 'l', 'đ': 'd', 'ı': 'i', '’': "'", '‘': "'", '“': '"', '”': '"', '«': '"', '»': '"', '–': '-', '—': '-', '‑': '-', '\u00a0': ' ', '\u202f': ' ', '\u2009': ' ', '\u200a': ' ', '\n': ' ', '\t': ' ', 'ي': 'ی', 'ى': 'ی', 'ك': 'ک', 'ة': 'ه', 'أ': 'ا', 'إ': 'ا', 'آ': 'ا', 'ؤ': 'و', 'ئ': 'ی', '\u200c': '', '\u0640': '' };
 
 export class Book {
   constructor(model, doc) {
@@ -13,7 +15,7 @@ export class Book {
     // a PDF without a number on any page is counted from its first one; a single page without a number, such as a title page, stays without
     if (doc.format === 'pdf' && this.pages.length && !this.pages.some(g => g.n)) { this.counted = true; this.pages = this.pages.map((g, i) => ({ ...g, n: String(i + 1) })); }
     const n = this.blocks.length; this.starts = new Float64Array(n + 1); this.texts = new Array(n);
-    let at = 0; for (let i = 0; i < n; i++) { this.starts[i] = at; at += textOf(this.blocks[i].h || '').length + 1; } this.starts[n] = at; this.chars = Math.max(1, at);
+    let at = 0; for (let i = 0; i < n; i++) { this.starts[i] = at; at += textOf(this.blocks[i].h || '').length + 1; } this.starts[n] = at; this.chars = Math.max(1, at); this.titled = this.blocks.findIndex(b => b.k === 'title');
     const sample = this.blocks.slice(0, 400).map((b, i) => this.text(i)).join(' ').slice(0, 30000), share = re => (sample.match(re) || []).length / Math.max(1, (sample.match(/\p{L}/gu) || []).length);
     this.script = share(/[\u0600-\u06ff\ufb50-\ufeff]/g) > 0.5 ? 'arab' : share(/[\u0590-\u05ff]/g) > 0.5 ? 'hebr' : 'latn'; this.sample = sample.slice(0, 1200);
     this.toc = (model.toc || []).filter(t => t.b !== undefined).map((t, i) => ({ ...t, i, at: this.starts[Math.min(n - 1, t.b)] + (t.o || 0) }));
@@ -36,6 +38,10 @@ export class Book {
   #parts() {
     const heads = []; this.blocks.forEach((b, i) => { if (b.k === 'h' && !b.sub) heads.push({ i, l: b.l || 1 }); });
     let level = 0; for (let l = 1; l <= 6 && !level; l++) if (heads.filter(h => h.l <= l).length >= 2) level = l;
+    // "Part One", "Book II" only gather the chapters; the chapters are what opens a page and what one reads to the end of
+    const over = heads.filter(h => h.l <= level), low = heads.filter(h => h.l > level), next = Math.min(...low.map(h => h.l)), under = low.filter(h => h.l === next); this.shift = 0;
+    const named = (l, d) => l.filter(h => divisionOf(this.text(h.i)) === d).length >= 0.5 * l.length;
+    if (over.length && named(over, 1) && under.length >= 1.5 * over.length && this.chars / under.length > (named(under, 2) ? 500 : 1500)) { this.shift = next - 1; level = next; }
     const cuts = heads.filter(h => h.l <= level).map(h => h.i), out = [];
     if (!cuts.length || cuts[0] > 0) cuts.unshift(0);
     cuts.forEach((b0, k) => { const b1 = k + 1 < cuts.length ? cuts[k + 1] : this.blocks.length, h = this.blocks[b0]; out.push({ i: k, b0, b1, head: h && h.k === 'h' ? b0 : -1, l: h && h.k === 'h' ? h.l : 0, title: this.titleAt(b0) }); });
@@ -107,10 +113,20 @@ export class Book {
     if (!q) return null; const goal = near ? near / this.chars * s.length : 0, hits = []; for (let i = s.indexOf(q); i >= 0 && hits.length < 400; i = s.indexOf(q, i + 1)) hits.push(i);
     const p = clean(pre).slice(-24), n = clean(post).slice(0, 24), score = i => (p && s.slice(Math.max(0, i - p.length - 2), i).trim().endsWith(p) ? 2 : 0) + (n && s.slice(i + q.length, i + q.length + n.length + 2).trim().startsWith(n) ? 2 : 0) - Math.abs(i - goal) / s.length;
     let from, to; if (hits.length) { from = hits.sort((a, b) => score(b) - score(a))[0]; to = from + q.length; }
-    else { const w = q.split(' '); if (w.length < 6) return null; const h = w.slice(0, 5).join(' '), t = w.slice(-5).join(' '), i = s.indexOf(h); if (i < 0) return null; const j = s.indexOf(t, i); if (j < 0 || j - i > q.length * 1.5) return null; from = i; to = j + t.length; }
+    else {
+      const P = this.passage ||= new Passage(this, 0, this.blocks.length), l = letters(quote).s, r = l.length > 7 ? P.span(l, near ? near / this.chars * P.s.length : 0) : null; if (r) { const a = P.place(r[0]), z = P.place(r[1] - 1, true); this.#edges(quote, a, z); return { a, z, at: this.abs(a) }; }      // the same letters, spaced another way
+      const w = q.split(' '); if (w.length < 6) return null; const h = w.slice(0, 5).join(' '), t = w.slice(-5).join(' '), i = s.indexOf(h); if (i < 0) return null; const j = s.indexOf(t, i); if (j < 0 || j - i > q.length * 1.5) return null; from = i; to = j + t.length; }
     const a = at(from), z = at(to - 1); z.o += 1; return { a, z, at: this.abs(a) };
   }
   /** What a new mark needs to know about its surroundings. */
+  /** Takes the signs in again that stood before the first letter of a passage and behind its last. */
+  #edges(q, a, z) {
+    const count = s => s.replace(/\s/g, '').length, s = this.text(a.b), t = this.text(z.b), sign = c => c && !/\p{L}/u.test(c);
+    for (let n = count(/^\P{L}*/u.exec(q)[0]); n > 0 && sign(s[a.o - 1]); a.o--) if (/\S/.test(s[a.o - 1])) n--; while (/\s/.test(s[a.o] || '')) a.o++;
+    for (let n = count(/\P{L}*$/u.exec(q)[0]); n > 0 && sign(t[z.o]); z.o++) if (/\S/.test(t[z.o])) n--; while (z.o > 0 && /\s/.test(t[z.o - 1])) z.o--;
+  }
+  /** The words that follow a place, by which it can be known. */
+  after(p, n = 140) { let q = this.text(p.b).slice(p.o); for (let b = p.b + 1; q.length < 90 && b < Math.min(this.blocks.length, p.b + 4); b++) q += ' ' + this.text(b); return q.replace(/\s+/g, ' ').trim().slice(0, n); }
   context(a, z) { const t0 = this.text(a.b), t1 = this.text(z.b); return { at: this.abs(a), q: this.slice(a, z), pre: t0.slice(Math.max(0, a.o - 32), a.o), post: t1.slice(z.o, z.o + 32), ...this.address(a) }; }
   /** Page and chapter of a place, as the notebook shows them without opening the book. */
   address(a) { const g = this.pageAt(a), p = this.partAt(this.abs(a) + 1); return { pg: g && g.n ? String(g.n) : undefined, ch: p && p.title && p.title !== this.doc.title ? p.title.slice(0, 90) : undefined }; }

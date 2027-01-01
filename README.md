@@ -65,6 +65,7 @@ was read from it.
     node --test tests/e2e/original.test.mjs      the original beside the text, marks on both, hostile files
     node --test tests/e2e/fingers.test.mjs       pinching and double taps in the original
     node --test tests/e2e/store.test.mjs         saving, undoing, reloading, interrupted imports, two tabs
+    node --test tests/e2e/again.test.mjs         books read again after an update: place, notes, failures
     node --test tests/e2e/sync.test.mjs          two devices and one account; backups
     node --test tests/e2e/fonts.test.mjs         one's own typefaces
     node --test tests/e2e/standalone.test.mjs    the copy for a server of one's own, without a connection

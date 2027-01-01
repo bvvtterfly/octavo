@@ -1,6 +1,7 @@
 /* Running heads, page numbers, printers' slugs, watermarks and line numbers.
  * They are lifted out of the text and listed in the book's `aside`; page numbers become page references. */
 import { mode } from './geometry.js';
+import { labelOf } from '../divisions.js';
 
 const ROMAN = /^m{0,3}(cm|cd|d?c{0,3})(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})$/i;
 const RV = { i: 1, v: 5, x: 10, l: 50, c: 100, d: 500, m: 1000 };
@@ -58,11 +59,14 @@ export function findFurniture(pages, pdfLabels) {
   const buckets = new Map();
   zoneRows.forEach((z, i) => z.all.forEach(r => { r.page = i; const b = r.e + Math.round((r.e === 't' ? r.y : pages[i].h - r.y) / 4); if (!buckets.has(b)) buckets.set(b, []); buckets.get(b).push(r); }));
   const near = r => { const k = Math.round((r.e === 't' ? r.y : pages[r.page].h - r.y) / 4); return [k - 1, k, k + 1].flatMap(j => buckets.get(r.e + j) || []); };
+  // "Chapter Twenty", "Chapter Twenty-One" at the top of their first pages are titles; a running head says the same on page after page
+  const opening = (r, twins) => { const l = labelOf(r.text); return !!l && !twins.some(o => labelOf(o.text) === l) && !zoneRows.slice(Math.max(0, r.page - 3), r.page).some(z => z.rows.some(o => labelOf(o.text) === l)); };
   const need = N >= 6 ? 3 : 2, heads = [];
   if (N > 1) for (const z of zoneRows) for (const r of z.all) {
     const hasWords = /\p{L}{2}/u.test(r.key);
     if (!hasWords) continue;
     const twins = near(r).filter(o => o.page !== r.page && Math.abs(o.page - r.page) <= 40 && Math.abs(o.z - r.z) < 0.6 && similar(o.key, r.key));
+    if (opening(r, twins)) continue;
     const same = new Set(twins.map(o => o.page));
     if (same.size + 1 >= need && !(N < 6 && r.n > 60 && !/#/.test(r.key))) { r.head = true; heads.push(r); }
   }

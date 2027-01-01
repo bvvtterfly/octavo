@@ -11,8 +11,8 @@ const want = /"""(No one[\s\S]*?)"""/.exec(fs.readFileSync(path.join(DOCS, 'make
 
 for (const [name, slips] of [['spaced', 1], ['spaced-marked', 0]]) test(`${name}: words and paragraphs are whole`, async () => {
   const { raws, fonts } = await readAll(path.join(DOCS, name + '.pdf')), b = analyse(raws, fonts, {}), text = b.blocks.map(x => x.h.replace(/<[^>]+>/g, ''));
-  assert.deepEqual(text.slice(0, 2), ['Part One', 'Chapter One']); assert.equal(text.length, 14, 'paragraphs are not cut at line ends'); assert.equal(b.report.count.missing, 0);
-  const all = text.slice(2).join(' ').split(' '), known = new Set(want.join(' ').split(' ')), wrong = all.filter(w => !known.has(w));
+  assert.deepEqual(text.slice(0, 3), ['To Edith and Margaret', 'Part One', 'Chapter One']); assert.equal(text.length, 15, 'paragraphs are not cut at line ends'); assert.equal(b.report.count.missing, 0);
+  const all = text.slice(3).join(' ').split(' '), known = new Set(want.join(' ').split(' ')), wrong = all.filter(w => !known.has(w));
   assert.ok(wrong.length <= 2 * slips, wrong.join(' | '));
 });
 test('the shipped PDF.js carries the gaps exactly as tools/vendor.mjs writes them', () => {

@@ -4,6 +4,7 @@ import { median, mode, union } from './geometry.js';
 import { F, tokensOf } from './lines.js';
 import { edgesOf, findDisplays, isCaption } from './layout.js';
 import { resplit } from './words.js';
+import { DIVISION, divisionOf } from '../divisions.js';
 
 const TERMINAL = /[.?!:;…؟۔。][)\]"'”’»“‘]*\s*[\d*†‡]*$/;
 const STOP = /[.?!…؟۔。][)\]"'”’»“‘]*$/;
@@ -12,7 +13,6 @@ const NOTE_START = /^\s*(?:\[(\d{1,3})\]|(\d{1,3})(?=[.)\s]|\p{Lu}|["“‘])|([
 export const MARKER = /^([•◦▪‣·∙○●■□▸►✓–—*]|\(?\d{1,3}[.)]|\(?[a-zA-Z][.)]|\(?(?:x{0,3}(?:ix|iv|v?i{1,3}|v|x))[.)]|\[\d{1,3}\])\s+(?=\S)/;
 const BIB_HEAD = /^(\W*\d*[.\s]*)(works cited|references( cited)?|bibliography|select(ed)? bibliography|literature( cited)?|sources|literatur(verzeichnis)?|bibliographie|références( bibliographiques)?|bibliografía|обзор литературы|литература|منابع( و مآخذ)?|مراجع|المراجع|کتابنامه|فهرست منابع)\W*$/i;
 const NOTES_HEAD = /^\W*(notes|end ?notes|notes and references|anmerkungen|notes de fin|notas|примечания|یادداشت‌?ها|پی‌?نوشت‌?ها|هوامش|الهوامش)\W*$/i;
-const DIVISION = /^(chapter|book|part|section|act|scene|canto|letter|lecture|essay|appendix|kapitel|teil|buch|chapitre|livre|partie|capítulo|parte|libro|глава|часть|книга|فصل|باب|بخش|گفتار|الفصل|الباب|القسم)\b[\s.:]*([\divxlc\u06f0-\u06f9\u0660-\u0669]+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|the \w+|first|second|third|اول|دوم|سوم|چهارم|پنجم|ششم|هفتم|هشتم|نهم|دهم)?\b/i;
 const NUMBERED = /^((\d{1,2}|[A-Z])(\.\d{1,2}){0,4}|[IVX]{1,5}|§+\s*\d+)[.):]?\s+(?=[\p{Lu}\d“"‘])/u;
 
 const letters = s => (s.match(/\p{L}/gu) || []).length;
@@ -143,11 +143,14 @@ const inOf = (l, e) => l.rtl ? e.R - l.x1 : l.x0 - e.L;
 const outOf = (l, e) => l.rtl ? l.x0 - e.L : e.R - l.x1;
 const firstWord = l => { const m = /^\S+/.exec(l.text); return m ? m[0].length / Math.max(1, l.text.length) * (l.x1 - l.x0) : 0; };
 /** Did the typesetter end line a on purpose, although the next word would have fitted? */
+/** A nearly full line without a stop, and a small letter after it: one sentence, even if the next word would have fitted. Where blank
+ * lines part the paragraphs, a capital may follow as well. */
+const runsOn = (a, b, W, spaced) => !a.ctr && a.x1 - a.x0 > 0.6 * W && Math.abs(a.in - b.in) < 0.42 * a.z && Math.abs(a.bold - b.bold) < 0.5 && (!TERMINAL.test(a.text) || /;$|\b(?:Mr|Mrs|Ms|Dr|St|Prof|Rev|Capt|Col|Gen|Mme|Mlle|cf|vs)\.$/.test(a.text)) && (spaced ? /^[^\p{L}\p{N}]*\p{L}/u : /^[^\p{L}\p{N}]*\p{Ll}/u).test(b.text) && !MARKER.test(b.text);
 const chosen = (a, b, out, z, just) => just > 0.55 && !a.ctr ? out > 1.1 * z || out - firstWord(b) * 1.1 > 0.45 * z : out - 1.18 * firstWord(b) > 0.62 * z;
 
 /** Does the document mark paragraphs by indentation or by space? */
 function habits(flows, st) {
-  const ind = [], gaps = []; let plain = 0;
+  const ind = [], gaps = []; let plain = 0, full = 0, all = 0; for (const f of flows) for (const l of f.lines) if (!l.fig && Math.abs(l.z - st.z) < 0.6) { all++; if (outOf(l, f.e) < 0.12 * (f.e.R - f.e.L)) full++; }
   for (const f of flows) for (let i = 1; i + 1 < f.lines.length; i++) {
     const a = f.lines[i - 1], b = f.lines[i], c = f.lines[i + 1];
     if (a.fig || b.fig || c.fig || Math.abs(b.z - st.z) > 0.6 || Math.abs(c.z - st.z) > 0.6 || Math.abs(a.z - st.z) > 0.6) continue;
@@ -157,7 +160,7 @@ function habits(flows, st) {
     if (d < 1.15 * st.pitch && Math.abs(x) < 0.35 * st.z) plain++;
   }
   const byIndent = ind.length >= 2 && ind.length >= 0.5 * gaps.length;
-  return { byIndent, indent: ind.length ? mode(ind, null, 1).value : 0, gap: gaps.length ? median(gaps) : 0, nInd: ind.length, nGap: gaps.length, plain };
+  return { byIndent, indent: ind.length ? mode(ind, null, 1).value : 0, gap: gaps.length ? median(gaps) : 0, nInd: ind.length, nGap: gaps.length, plain, prose: full > 0.4 * all, spaced: !byIndent && gaps.length > 11 && gaps.length > 6 * ind.length };
 }
 
 function parasOf(f, st, doc, pitchOf, info) {
@@ -165,7 +168,7 @@ function parasOf(f, st, doc, pitchOf, info) {
   const lines = f.lines, tolz = ocr ? 0.22 : 0.07;
   for (const l of lines) if (!l.fig) {
     l.in = inOf(l, e); l.out = outOf(l, e);
-    l.ctr = l.in > 0.9 * em && Math.abs(l.in - l.out) < Math.max(3, 0.05 * W) && l.x1 - l.x0 < 0.92 * W;
+    l.ctr = l.in > 0.9 * em && (Math.abs(l.in - l.out) < Math.max(3, 0.05 * W) || (!f.col && l.in > 2 * em && l.out > 2 * em && Math.abs(l.x0 + l.x1 - f.p.w) < 5)) && l.x1 - l.x0 < 0.92 * W;       // in the column or on the sheet
   }
   lines.forEach((l, i) => {
     const n = lines[i + 1], a = lines[i - 1];
@@ -213,7 +216,7 @@ function parasOf(f, st, doc, pitchOf, info) {
       if (a.toc || l.toc || leader(a) || leader(l)) { if (a.toc === 'part' && l.toc && cur.length < 4) cur.push(l); else close(l); continue; }
       if (nextItem(cur[0], l)) { close(l); continue; }
       if ((a.bold > 0.85) !== (l.bold > 0.85) && a.brk && Math.abs(a.bold - l.bold) > 0.6) { close(l); continue; }
-      if (a.brk) { close(l); continue; }
+      if (a.brk && !runsOn(a, l, W, doc.spaced)) { close(l); continue; }
       if (hang && l.in - base <= t && (cur.length > 1 || a.in - base <= t)) { close(l); continue; }
       if (cur.length === 1) {
         if (d < -t) { cur.push(l); left = l.in; continue; }
@@ -284,6 +287,7 @@ function verseZone(Z, st, doc, W, em) {
   if (Z.filter(l => /\d/.test(l.text)).length > 0.25 * n && (hanging(Z, em) || !lines)) return false;
   if (!lines && n >= 4 && inner.filter(l => l.free).length < 0.3 * inner.length) return false;      // even line ends: prose set to a narrower measure
   if (Z.every(l => l.bold > 0.8) || Z.every(l => l.caps > 0.85)) return false;
+  if (doc.prose && inner.every((l, i) => runsOn(l, Z[i + 1], W))) return false;          // sentences whose lines end early
   if (Z.filter(l => MARKER.test(l.text)).length > 0.5 * n) return false;
   if (Z.filter(l => l.letters < 0.55 * l.n).length > 0.4 * n) return false;
   const wide = median(Z.map(l => (l.x1 - l.x0) / W)); if (wide > 0.93 && !lines) return false;
@@ -317,7 +321,7 @@ function verseContext(ps, st) {
   const text = ps.filter(p => !p.fig); let v = 0, all = 0; for (const p of text) { const n = p.lines.length; all += n; if (p.kind === 'verse') v += n; }
   const poems = v > 0.45 * all;
   text.forEach((p, i) => {
-    if (p.kind || p.lines.some(l => l.toc) || p.lines.length > (poems ? 6 : 2) || !p.lines.every(opensHigh) || p.lines.some(l => l.bold > 0.6 || (l.caps > 0.8 && l.n > 3) || leader(l) || Math.abs(l.z - st.z) > 0.05 * st.z)) return;
+    if (p.kind || divisionOf(p.lines[0].text) || p.lines.some(l => l.toc) || p.lines.length > (poems ? 6 : 2) || !p.lines.every(opensHigh) || p.lines.some(l => l.bold > 0.6 || (l.caps > 0.8 && l.n > 3) || leader(l) || Math.abs(l.z - st.z) > 0.05 * st.z)) return;
     const a = text[i - 1]; if (p.lines.length === 1 && ((a && a.lines[0].z > 1.1 * st.z) || /\d/.test(p.lines[0].text))) return;
     const kin = [text[i - 1], text[i + 1], ...(poems ? [text[i - 2], text[i + 2]] : [])].some(q => q && q.kind === 'verse' && Math.abs(q.lines[0].z - p.lines[0].z) < 0.3 && (q.f !== p.f || Math.abs(Math.min(...q.lines.map(l => l.in)) - Math.min(...p.lines.map(l => l.in))) < 2.4 * st.z));
     const short = p.lines.every(l => l.x1 - l.x0 < 0.9 * p.W || l.brk);

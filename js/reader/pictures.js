@@ -20,7 +20,7 @@ export class Pictures {
     const b = this.book.blocks[i], [p, x0, y0, x1, y1] = b.c, w = Math.max(1, x1 - x0), h = Math.max(1, y1 - y0), scale = Math.max(1.5, Math.min(4, Math.ceil(width / w * 2) / 2, 3600 / Math.max(w, h))), name = `crop${i}`;
     return this.#keep(`${name}@${scale}`, async () => {
       const old = await picture(this.book.id, name); if (old && old.scale >= scale) return old.blob;
-      const blob = await (this.#line = this.#line.catch(() => {}).then(async () => { if (this.closed) throw new Error('closed'); const c = await drawPage(await this.pdf(), p, { scale, rect: [x0, y0, x1, y1] }), out = await toBlob(c, 'image/webp', b.t === 'pic' || b.t === 'page' ? .86 : .94); c.width = c.height = 0; return out; }));
+      const blob = await (this.#line = this.#line.catch(() => {}).then(async () => { if (this.closed) throw new Error('closed'); const c = await drawPage(await this.pdf(), p, { scale, rect: [x0, y0, x1, y1], bare: !!b.bare }), out = await toBlob(c, 'image/webp', b.t === 'pic' || b.t === 'page' ? .86 : .94); c.width = c.height = 0; return out; }));
       keepPicture(this.book.id, name, blob, { scale }).catch(e => console.warn('cut-out not kept', e)); return blob;
     });
   }

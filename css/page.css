@@ -64,9 +64,9 @@
 [data-opening="swell"] .k-h.open::before { content: ''; height: 5px; width: min(100%, 13em); margin: 0 auto calc(var(--line) * .8); background: var(--accent); clip-path: polygon(0 50%, 50% 0, 100% 50%, 50% 100%); }
 
 /* title page */
-.k-title { font-size: calc(var(--fs) * var(--hs) * 2.3); line-height: 1.12; margin-top: calc(var(--line) * 2.5); } .k-title.a-top { margin-top: calc(var(--line) * 2); }
+.k-title { font-size: calc(var(--fs) * var(--hs) * 2.3); line-height: 1.12; margin-top: calc(var(--line) * 2.5); } .k-title.a-top { margin-top: calc(var(--line) * 2); } .k-title.alone { margin-top: calc(var(--line) * 4.6); } .leaf .k-title.alone { -webkit-column-break-before: always; break-before: column; margin-top: 0; padding-top: calc(var(--line) * 4); }
 [data-hstyle="capitals"] .k-title { font-size: calc(var(--fs) * var(--hs) * 1.6); }
-.k-by { text-indent: 0; text-align: center; color: var(--ink-soft); margin-top: calc(var(--line) * .25); hyphens: manual; font-size: 1em; text-wrap: balance; } .k-by.a-title { margin-top: calc(var(--line) * .25); } .k-title + .k-by { margin-top: var(--line); }
+.k-by { text-indent: 0; text-align: center; color: var(--ink-soft); margin-top: calc(var(--line) * .25); hyphens: manual; font-size: 1em; text-wrap: balance; } .k-by.a-title { margin-top: calc(var(--line) * .25); } .k-by.a-fig { margin-top: calc(var(--line) * 2); } .k-title + .k-by { margin-top: var(--line); }
 [data-hstyle="journal"] .k-by, [data-hstyle="bold"] .k-by, [data-hstyle="plain"] .k-by { text-align: start; }
 
 /* initials */
@@ -91,7 +91,7 @@
 [data-quote="rule"] .k-quote { margin-inline: 0; padding-inline-start: 1.1em; } [data-quote="rule"] .k-quote::before { content: ''; position: absolute; inset-block: .28em .2em; inset-inline-start: 0; width: 2px; background: var(--accent); opacity: .65; } [data-quote="rule"] .k-quote.more::before { top: calc(var(--ps) * -1); }
 [data-quote="marks"] .k-quote:not(.more)::before { content: '\201C'; position: absolute; inset-inline-start: -.52em; top: .06em; font-size: 2.3em; line-height: 1; color: var(--accent); opacity: .8; font-family: var(--fh); font-style: normal; text-indent: 0; }
 [data-quote="marks"] .k-quote { margin-inline-start: calc(var(--step) + .5em); }
-.k-epi { margin-inline: 22% 0; font-style: italic; font-size: .95em; text-indent: 0; text-align: start; hyphens: manual; } .k-epi i { font-style: normal; } .k-epi.a-quote { margin-top: calc(var(--line) * .35); }
+.k-epi { margin-inline: 22% 0; font-style: italic; font-size: .95em; text-indent: 0; text-align: start; hyphens: manual; } .k-epi i { font-style: normal; } .k-epi.a-quote { margin-top: calc(var(--line) * .35); } .k-epi.to-center { margin-inline: 8%; } .b.far { margin-top: calc(var(--line) * 2.4); } .k-by + .b.far { margin-top: calc(var(--line) * 3.2); }
 .k-cite { text-align: end; margin-top: calc(var(--line) * .2); font-size: .94em; color: var(--ink-soft); text-indent: 0; hyphens: manual; margin-inline-start: 18%; }
 
 /* verse */
@@ -144,7 +144,7 @@
 /* the printed page */
 .pg { font-style: normal; } [data-pageno="off"] .pg { display: none; }
 [data-pageno="margin"] .pg::before { content: attr(data-l); position: absolute; inset-inline-start: calc(100% + 4px); width: calc(var(--mx) - 6px); min-width: 1.6em; font: 400 9.5px/var(--line) var(--ff); font-variant-numeric: lining-nums; color: var(--ink-faint); text-indent: 0; text-align: start; letter-spacing: 0; pointer-events: none; text-transform: none; font-variant-caps: normal; overflow: hidden; }
-[data-pageno="margin"] .pg::after { content: ''; border-inline-start: 1px solid color-mix(in srgb, var(--accent) 60%, transparent); margin-inline: .06em .1em; font-size: .72em; line-height: 0; } [data-pageno="margin"] .pg.top::after { content: none; }
+[data-pageno="margin"] .pg::after { content: ''; border-inline-start: 1px solid color-mix(in srgb, var(--accent) 60%, transparent); margin-inline: .06em .1em; font-size: .72em; line-height: 0; } [data-pageno="margin"] .pg.top::after, .page[data-counted="1"] .pg::after { content: none; }
 [data-pageno="margin"] :is(.k-quote, .k-li, .k-bib, .k-verse, .k-epi, .k-cite) .pg::before { inset-inline-start: auto; inset-inline-end: calc(-1 * var(--mx) + 2px); }
 [data-pageno="margin"] :is(.k-quote) .pg::before { inset-inline-end: calc(-1 * var(--mx) - var(--step) + 2px); }
 [data-pageno="inline"] .pg::before { content: '[' attr(data-l) ']'; font-size: .62em; vertical-align: .3em; color: var(--accent); margin-inline: .15em; font-variant-numeric: lining-nums; font-style: normal; font-weight: 400; letter-spacing: 0; text-indent: 0; }

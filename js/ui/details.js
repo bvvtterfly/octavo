@@ -8,7 +8,8 @@ import { troubles, asides } from './report.js';
 import { exportNotes } from './export.js';
 import { saveFile, safeName } from '../store/host.js';
 import { inAccount, account } from '../store/sync.js';
-import { docs, patch, statusOf, remove, restore, model as loadModel, picture, keepPicture, original, reread, shelfDocs, usable, sendAway, fetchDocument } from '../store/library.js';
+import { reading } from './reader.js';
+import { docs, patch, statusOf, remove, restore, model as loadModel, picture, keepPicture, original, readAgain, shelfDocs, usable, sendAway, fetchDocument } from '../store/library.js';
 import { marksOf } from '../store/marks.js';
 import { secondsFor, wordsFor, pace } from '../store/sessions.js';
 import { thumbnail } from '../store/thumbs.js';
@@ -37,7 +38,7 @@ export function Details({ id, onClose, open, model: given, onPage, onGone }) {
       <${Fold} title="How it was read" icon="eye" open=${open === 'report'} note=${m ? (bad.some(b => b.level > 1) ? 'Please check' : bad.length ? 'Remarks' : 'Without trouble') : ''}><${Report} d=${d} m=${m} bad=${bad} onPage=${onPage} /><//>
       ${menu && html`<${Menu} at=${menu} onClose=${() => setMenu(null)} items=${docMenu(d, { close: onClose, gone: onGone, notes: notes.length })} />`}</div>`}<//>`;
 }
-const again = d => reread(d.id).then(() => toast(`“${d.title}” was read again`), e => toast(e.message, { kind: 'bad' }));
+const again = d => { const s = reading.session; return s && s.id === d.id && !s.closed ? s.anew().then(() => toast('The file was read again'), e => toast(e.message, { kind: 'bad' })) : readAgain(d.id); };
 const inReader = d => route.peek().at === 'book' && route.peek().id === d.id;
 /** The deeds that can be done to a document from any list. */
 export function docMenu(d, { close, gone, notes = marksOf(d.id).length, details, choose } = {}) {
@@ -73,6 +74,6 @@ function Report({ d, m, bad, onPage }) {
   const [open, setOpen] = useState(null); if (d.state) return html`<p class="quiet">${d.state === 'away' ? 'The file is not on this device at the moment. Open the document to fetch it.' : 'The text has not been extracted.'}</p>`; if (!m) return html`<p class="quiet">Looking …</p>`;
   const c = (m.report || {}).count || {}, a = asides(m), some = m.pages.some(g => g.n), label = i => m.pages[i] && m.pages[i].n ? m.pages[i].n : some ? `sheet ${i + 1}` : String(i + 1), range = ([x, y]) => x === y ? label(x) : `${label(x)}–${label(y)}`;
   return html`<div class="stack report">${bad.length ? html`<ul class="troubles">${bad.map(t => html`<li class=${`lv${t.level}`}><${Icon} name=${t.level > 1 ? 'warn' : 'info'} size="19" /><div><p>${t.text}</p>${t.pages && html`<p class="page-refs">${t.pages.slice(0, 40).map(r => onPage ? html`<button type="button" class="link" onClick=${() => onPage(r[0])}>${range(r)}</button>` : html`<span>${range(r)}</span>`)}${t.pages.length > 40 ? ' …' : ''}</p>`}</div></li>`)}</ul>` : html`<p>Everything in the file found its place in the text.</p>`}
-    ${c.read > 0 && html`<p class="hint">${`${c.read.toLocaleString('en')} characters were read: ${[c.text && `${c.text.toLocaleString('en')} are in the text`, c.notes && `${c.notes.toLocaleString('en')} in notes`, c.figures && `${c.figures.toLocaleString('en')} inside pictures of the page`, c.aside && `${c.aside.toLocaleString('en')} set aside`, c.dup && `${c.dup.toLocaleString('en')} printed twice for effect`, c.missing > 0 && `${c.missing.toLocaleString('en')} unplaced`].filter(Boolean).join(', ')}.`}</p>`}
+    ${c.read > 0 && html`<p class="hint">${`${c.read.toLocaleString('en')} characters were read: ${[c.text && `${c.text.toLocaleString('en')} are in the text`, c.notes && `${c.notes.toLocaleString('en')} in notes`, c.figures && `${c.figures.toLocaleString('en')} inside pictures of the page`, c.aside && `${c.aside.toLocaleString('en')} set aside`, c.dup && `${c.dup.toLocaleString('en')} printed twice for effect`, c.missing > 0 && `${c.missing.toLocaleString('en')} unplaced`].filter(Boolean).join(', ')}.${(m.report || {}).quotes ? ' Straight apostrophes were given the curved form of its quotation marks.' : ''}`}</p>`}
     ${a.length > 0 && html`<div><div class="choice-label">Set aside, not lost</div>${a.map(g => html`<details class="aside" open=${open === g.title} onToggle=${e => { if (e.currentTarget.open) setOpen(g.title); }}><summary>${g.title} <small>${g.n}</small></summary><ul>${g.items.slice(0, 120).map(x => html`<li>${x.p !== undefined && onPage ? html`<button type="button" class="link" onClick=${() => onPage(x.p)}>${label(x.p)}</button>` : x.p !== undefined ? html`<span class="quiet">${label(x.p)}</span>` : null}<span dir="auto">${(x.s || '').slice(0, 300)}</span></li>`)}${g.n > 120 && html`<li class="quiet">and ${g.n - 120} more</li>`}</ul></details>`)}</div>`}</div>`;
 }

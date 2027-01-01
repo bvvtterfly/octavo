@@ -6,10 +6,11 @@ import { compose } from './compose.js';
 import { toBook, esc } from './html.js';
 import { Vocabulary } from './words.js';
 import { fontHealth, stuckCapitals } from './health.js';
+import { makersNotes } from './front.js';
 import { solid } from './read.js';
 import { area, median } from './geometry.js';
 
-export const PARSER = 2;
+export const PARSER = 3;
 
 /**
  * raws: pages from readPage(); fonts: Map(id -> style)
@@ -26,7 +27,7 @@ export function analyse(raws, fonts, info = {}) {
   }
   const pages = raws.map(r => segmentPage(r, fonts));
   proseInMono(pages, fonts);
-  const labels = findFurniture(pages, info.labels), st = documentStats(pages, fonts);
+  const labels = findFurniture(pages, info.labels); makersNotes(pages, labels.aside); const st = documentStats(pages, fonts);
   quarantine(pages, flag, rep);
   const lay = layoutPages(pages, st, fonts), vocab = new Vocabulary();
   const res = compose(pages, st, fonts, vocab, { ...info, rtl: lay.rtl });
@@ -53,7 +54,7 @@ export function analyse(raws, fonts, info = {}) {
     parser: PARSER, title: book.title, byline: book.byline, rtl: lay.rtl, lang: info.lang || raws.find(r => r.lang)?.lang || null,
     blocks: book.blocks, toc: book.toc, notes: book.notes, pages: book.pages.map((g, i) => ({ ...g, w: Math.round(raws[i].w), h: Math.round(raws[i].h) })),
     aside: labels.aside.map(({ p, s, why }) => ({ p, s, why })),
-    report: { ...rep, count, hyphens: ctx.count.hyphens, columns: lay.columns, figures: figs.filter(f => f.t === 'pic').length, tables: figs.filter(f => f.t === 'table').length, equations: figs.filter(f => f.t === 'eq').length, body: { z: Math.round(st.z * 10) / 10, indent: res.doc.byIndent } },
+    report: { ...rep, count, hyphens: ctx.count.hyphens, ...(ctx.count.quotes ? { quotes: ctx.count.quotes } : {}), columns: lay.columns, figures: figs.filter(f => f.t === 'pic').length, tables: figs.filter(f => f.t === 'table').length, equations: figs.filter(f => f.t === 'eq').length, body: { z: Math.round(st.z * 10) / 10, indent: res.doc.byIndent } },
   };
 }
 
@@ -86,7 +87,7 @@ function insertScans(book, pages, flag) {
   for (const p of pages) if (p.kind === 'scan' || p.unreadable) add.push(p);
   if (!add.length) return;
   const plates = add.filter(p => p.kind === 'scan').length < 0.34 * pages.length;       // a few picture pages in a book of text are plates, not scans
-  const at = new Map(add.map(p => [p.i, { k: 'fig', t: 'page', h: '', c: [p.i, 0, 0, Math.round(p.w), Math.round(p.h)], s: [p.i, 0, 0, Math.round(p.w), Math.round(p.h)], pg: p.i, why: p.unreadable ? 'garbled' : plates ? 'plate' : 'scan' }]));
+  const at = new Map(add.map(p => [p.i, { k: 'fig', t: 'page', h: '', c: [p.i, 0, 0, Math.round(p.w), Math.round(p.h)], s: [p.i, 0, 0, Math.round(p.w), Math.round(p.h)], pg: p.i, why: p.unreadable ? 'garbled' : plates ? 'plate' : 'scan', ...(p.bare ? { bare: 1 } : {}) }]));
   if (plates) for (const p of add) if (p.kind === 'scan') p.kind = 'plate';
   const order = book.blocks.map((b, i) => ({ b, i, p: b.s ? b.s[0] : null })); let last = 0; order.forEach(x => { if (x.p === null) x.p = last; last = Math.max(last, x.p); });
   const out = [], map = new Map(); const todo = [...at.keys()].sort((a, b) => a - b);

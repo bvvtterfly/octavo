@@ -4,5 +4,11 @@ litcrit, twocol, keats      Set in LaTeX for these tests; the .truth.json files 
                             Emerson, Nietzsche and Keats (public domain), the scholarly frame around them is invented.
 golestan                    Saadi's preface, set for these tests.
 rotated, scan-bad           Made for these tests: a turned page, and a scan with a useless text layer.
+spaced, spaced-marked       Made by make_spaced.py from Austen (public domain): every letter is placed by hand and the fonts
+                            state wrong widths, as some converters leave it.
+novel                       Made by make_novel.py from Woolf's "Jacob's Room" (1922, public domain), set as converters leave a
+                            novel: a stamp across the cover, notices of whoever made the file, a half-title, parts above
+                            chapters, straight apostrophes, hyphens left in the lines. The blurb is invented. The .truth.json
+                            file holds what should come out.
 Proof-*                     Font files cut from EB Garamond (SIL Open Font License) and Latin Modern (GUST Font License),
                             under other names, to test the adding of one's own fonts.

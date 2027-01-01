@@ -8,17 +8,17 @@ He had a considerable independence besides two good livings, and he was not in t
 A family of ten children will be always called a fine family, where there are heads and arms and legs enough for the number; but the Morlands had little other right to the word, for they were in general very plain, and Catherine, for many years of her life, as plain as any.""".split('\n')
 def make(path, marked, noise=.012, space=.25, off=0):
     rnd = random.Random(7); pages = []
-    def line(out, s, x, y, z, word=None):
+    def line(out, s, x, y, z, word=None, font='F1'):
         word = word or space
         for c in s:
             if c == ' ':
                 if marked: out.append(f'BT /F1 {z} Tf 1 0 0 1 {x:.2f} {y:.2f} Tm ( ) Tj ET')
                 x += word * z; continue
             e = ('\\' if c in '()\\' else '') + c
-            out.append(f'BT /F1 {z} Tf 1 0 0 1 {x + (rnd.uniform(-noise, noise) + (off if c in 'nhum' else 0)) * z:.2f} {y:.2f} Tm ({e}) Tj ET'); x += W[c] / 1000 * z
+            out.append(f'BT /{font} {z} Tf 1 0 0 1 {x + (rnd.uniform(-noise, noise) + (off if c in 'nhum' else .09 if c in ',.;' else 0)) * z:.2f} {y:.2f} Tm ({e}) Tj ET'); x += W[c] / 1000 * z
     for n in range(4):
         out, y = [], 720
-        if n == 0: line(out, 'Part One', 72, y, 12, 0.09); y -= 40; line(out, 'Chapter One', 72, y, 12, 0.09); y -= 40
+        if n == 0: line(out, 'To Edith and Margaret', 72, 750, 12, None, 'F2'); line(out, 'Part One', 72, y, 12, 0.09); y -= 40; line(out, 'Chapter One', 72, y, 12, 0.09); y -= 40
         for p in TEXT:
             cur, first = '', True
             for w in p.split():
@@ -29,8 +29,9 @@ def make(path, marked, noise=.012, space=.25, off=0):
         pages.append('\n'.join(out).encode())
     obj = [b'<< /Type /Catalog /Pages 2 0 R >>', f'<< /Type /Pages /Count 4 /Kids [{" ".join(f"{4 + 2 * i} 0 R" for i in range(4))}] >>'.encode(),
            ('<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding /FirstChar 32 /LastChar 126 /Widths [' + ' '.join(str(W[chr(c)] - LIE.get(chr(c), 0)) for c in range(32, 127)) + '] /FontDescriptor 12 0 R >>').encode()]
-    for i, s in enumerate(pages): obj += [f'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents {5 + 2 * i} 0 R /Resources << /Font << /F1 3 0 R >> >> >>'.encode(), f'<< /Length {len(s)} >>\nstream\n'.encode() + s + b'\nendstream']
+    for i, s in enumerate(pages): obj += [f'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents {5 + 2 * i} 0 R /Resources << /Font << /F1 3 0 R /F2 13 0 R >> >> >>'.encode(), f'<< /Length {len(s)} >>\nstream\n'.encode() + s + b'\nendstream']
     obj.append(b'<< /Type /FontDescriptor /FontName /Times-Roman /Flags 34 /FontBBox [-168 -218 1000 898] /ItalicAngle 0 /Ascent 683 /Descent -217 /CapHeight 662 /StemV 84 >>')
+    obj.append(obj[2].replace(b'/Times-Roman', b'/Times-Italic').replace(b'12 0 R', b'14 0 R')); obj.append(obj[11].replace(b'/Times-Roman', b'/Times-Italic').replace(b'/Flags 34', b'/Flags 98').replace(b'/ItalicAngle 0', b'/ItalicAngle -15'))
     b, at = b'%PDF-1.4\n', []
     for i, o in enumerate(obj): at.append(len(b)); b += f'{i + 1} 0 obj\n'.encode() + o + b'\nendobj\n'
     x = len(b); b += f'xref\n0 {len(obj) + 1}\n0000000000 65535 f \n'.encode() + b''.join(f'{a:010d} 00000 n \n'.encode() for a in at) + f'trailer << /Size {len(obj) + 1} /Root 1 0 R >>\nstartxref\n{x}\n%%EOF\n'.encode()

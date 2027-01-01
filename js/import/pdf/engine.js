@@ -110,13 +110,13 @@ export function analysePages({ raws, fonts, info }) {
 /* ---------- drawing ---------- */
 
 const MAX_AREA = 16e6;      // iOS refuses larger canvases
-/** Draws a page, or the part of it inside rect (points, top-left origin), onto a canvas of its own. */
-export async function drawPage(doc, index, { scale = 1, rect = null, canvas = null, signal } = {}) {
-  const page = await doc.getPage(index + 1), full = page.getViewport({ scale: 1 }), r = rect || [0, 0, full.width, full.height];
+/** Draws a page, or the part of it inside rect (points, top-left origin), onto a canvas of its own. bare: without its words. */
+export async function drawPage(doc, index, { scale = 1, rect = null, canvas = null, signal, bare = false } = {}) {
+  const words = bare ? await pdfjs().then(({ OPS }) => new Set([OPS.showText, OPS.showSpacedText, OPS.nextLineShowText, OPS.nextLineSetSpacingShowText])) : null, page = await doc.getPage(index + 1), full = page.getViewport({ scale: 1 }), r = rect || [0, 0, full.width, full.height];
   const w = Math.max(1, r[2] - r[0]), h = Math.max(1, r[3] - r[1]), k = Math.min(scale, Math.sqrt(MAX_AREA / (w * h)), 8000 / w, 8000 / h);
   const c = canvas || document.createElement('canvas'); c.width = Math.ceil(w * k); c.height = Math.ceil(h * k);
   const g = c.getContext('2d', { alpha: false }); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
-  const task = page.render({ canvas: c, canvasContext: g, viewport: page.getViewport({ scale: k, offsetX: -r[0] * k, offsetY: -r[1] * k }), background: '#fff' });
+  const task = page.render({ canvas: c, canvasContext: g, viewport: page.getViewport({ scale: k, offsetX: -r[0] * k, offsetY: -r[1] * k }), background: '#fff', ...(words ? { operationsFilter: (i, ops) => !words.has(ops.fnArray[i]) } : {}) });
   const abort = () => task.cancel(); if (signal) { if (signal.aborted) task.cancel(); signal.addEventListener('abort', abort, { once: true }); }
   try { await task.promise; } finally { signal && signal.removeEventListener('abort', abort); }
   return c;

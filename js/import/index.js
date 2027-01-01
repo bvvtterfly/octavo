@@ -8,7 +8,7 @@ import { settleLang } from './lang.js';
 export { ImportError, Cancelled };
 
 /** Raised when a reader improves enough that old extractions are worth redoing. */
-export const PARSER = { pdf: 2, epub: 2, docx: 1, html: 1, txt: 1 };
+export const PARSER = { pdf: 3, epub: 2, docx: 1, html: 1, txt: 1 };
 export const FORMATS = { pdf: 'PDF', epub: 'EPUB', docx: 'Word', html: 'Web page', txt: 'Text' };
 export const ACCEPT = '.pdf,.epub,.docx,.docm,.html,.htm,.xhtml,.txt,.text,.md,.markdown,.zip,application/pdf,application/epub+zip,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/html,text/plain,text/markdown';
 
@@ -99,15 +99,16 @@ async function readPdfBook(bytes, name, { progress, signal, password, askPasswor
   try {
     const read = await E.readPdf(doc, { signal, progress: f => progress(0.02 + 0.78 * f, 'reading') });
     progress(0.82, 'arranging');
-    const book = await E.analysePages(read), info = read.info;
+    read.info.name = name; const book = await E.analysePages(read), info = read.info;
     progress(0.95, 'cover');
-    let coverBlob = null; try { const p = await doc.getPage(1), v = p.getViewport({ scale: 1 }); coverBlob = await E.toBlob(await E.drawPage(doc, 0, { scale: Math.min(3, 640 / v.width) }), 'image/webp', 0.82); } catch { /* the generated cover serves */ }
-    const { title, byline, ...rest } = book, own = t => (t || '').replace(/\s+/g, ' ').trim();
-    const first = own(title), given = own(info.title), t = first && given && first.length > 2.5 * given.length && first.toLowerCase().startsWith(given.toLowerCase()) ? given : first || given;
+    let coverBlob = null; try { const p = await doc.getPage(1), v = p.getViewport({ scale: 1 }); coverBlob = await E.toBlob(await E.drawPage(doc, 0, { scale: Math.min(3, 640 / v.width), bare: !!(book.blocks[0] && book.blocks[0].bare) }), 'image/webp', 0.82); } catch { /* the generated cover serves */ }
+    const { title, byline, ...rest } = book, own = t => (t || '').replace(/\s+/g, ' ').trim(), { noTitle } = await import('./pdf/front.js');
+    const first = own(title), given = noTitle(own(info.title)) ? '' : own(info.title), t = first && given && first.length > 2.5 * given.length && first.toLowerCase().startsWith(given.toLowerCase()) ? given : first || given;
     return {
       ...rest, meta: { title: t || fromName(name), author: own(byline) || own(info.author), lang: book.lang || info.lang || '', year: info.year || '' }, assets: new Map(), cover: null, coverBlob,
       ...(password ? { password } : {}),
     };
   } finally { E.closePdf(doc); }
 }
-export const fromName = n => (n || '').replace(/\.\w{2,5}$/, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
+/** A title made from a file's name: signs that stand for spaces become spaces. */
+export const fromName = n => { const s = (n || '').replace(/\.\w{2,5}$/, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim(); return !s.includes(' ') && s.split('-').length > 2 ? s.replace(/-+/g, ' ').trim() : !/ /.test(s) && s.split('.').length > 3 ? s.replace(/\.+/g, ' ').trim() : s; };

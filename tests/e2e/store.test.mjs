@@ -20,8 +20,7 @@ test('the library keeps what it is given', async t => {
     await t.test('marks, place, settings and time survive a reload', async () => {
       await page.evaluate(async id => { const s = P.setting('type', { size: 19, face: 'garamond' }, { early: true }); s.set({ size: 23 }); await P.shelf('col').put({ name: 'Essays' }); await M.addMark({ doc: id, kind: 'hl', a: { b: 6, o: 0 }, z: { b: 6, o: 12 }, at: 100, q: 'x', c: 'lapis', n: 'why?' }); await L.setPlace(id, { b: 9, o: 4, at: 900, frac: .2 }); await S.logReading(id, 90, 300); await S.logReading(id, 30, 100); await new Promise(r => setTimeout(r, 400)); }, id);
       await page.reload(); await boot(page);
-      const r = await page.evaluate(id => ({ size: P.setting('type', { size: 19, face: 'garamond' }, { early: true }).value, cols: (() => { const s = P.shelf('col'); return P.loadPrefs().then(() => s.list.value.map(c => c.name)); })(), m: M.highlightsOf(id), d: L.doc(id), s: S.totals.value }), id);
-      r.cols = await page.evaluate(() => P.shelf('col').list.value.map(c => c.name));
+      const r = await page.evaluate(async id => { const cols = P.shelf('col'); await P.loadPrefs(); return { size: P.setting('type', { size: 19, face: 'garamond' }, { early: true }).value, cols: cols.list.value.map(c => c.name), m: M.highlightsOf(id), d: L.doc(id), s: S.totals.value }; }, id);
       assert.deepEqual(r.size, { size: 23, face: 'garamond' }); assert.deepEqual(r.cols, ['Essays']); assert.equal(r.m.length, 1); assert.equal(r.m[0].n, 'why?'); assert.deepEqual(r.d.pos, { b: 9, o: 4 }); assert.deepEqual(r.s, { secs: 120, words: 400 });
     });
     await t.test('the journalled place wins over an older saved one', async () => {

@@ -58,14 +58,18 @@ plain arithmetic that runs the same in a worker, in the page or in Node.
 1. `read.js`: per page, text runs, real font names (italic, bold, small capitals, maths), ruled lines, picture regions,
    links, page labels, outline.
 2. `health.js`: fonts whose codes are missing or wrong, so that garbled words are never passed off as text.
-3. `lines.js`, `words.js`: runs become lines: baselines, raised figures, word gaps, letter-spacing, hyphens repaired
-   against the document's own vocabulary.
-4. `layout.js`: columns, spanning titles, reading order, regions of figures, tables and formulas.
-5. `furniture.js`: running heads, page numbers (which become page references), printers' slugs, stamps. They are *set
+3. `spacing.js`: word spaces in files that place every letter by hand and state wrong widths, learned from the gaps
+   themselves. Fonts that read properly are never touched.
+4. `lines.js`, `words.js`: runs become lines: baselines, raised figures, word gaps, letter-spacing, hyphens repaired
+   against the document's own vocabulary; straight apostrophes follow curved quotation marks.
+5. `layout.js`: columns, spanning titles, reading order, regions of figures, tables and formulas.
+6. `furniture.js`: running heads, page numbers (which become page references), printers' slugs, stamps. They are *set
    aside and listed*, never dropped.
-6. `compose.js`: paragraphs across lines, columns and pages; headings from size, weight, spacing, numbering and the
+7. `compose.js`: paragraphs across lines, columns and pages; headings from size, weight, spacing, numbering and the
    outline; quotations, verse with its lines, lists, bibliography; notes joined to their signs.
-7. `html.js`, `index.js`: the model, and **full accounting**: every character that PDF.js returned must end up in the
+8. `front.js`, with `divisions.js`: title page, author, dedication, parts and chapters by their names; notices of whoever
+   made the file are set aside and listed like everything else that is.
+9. `html.js`, `index.js`: the model, and **full accounting**: every character that PDF.js returned must end up in the
    text, in a note, in a cut-out or in the list of things set aside. The tests demand that none is missing.
 
 What cannot be read reliably is not guessed at: scanned pages, formulas, tables and drawings appear as cut-outs of the
@@ -140,5 +144,6 @@ connection.
 They are listed for readers in `README.md`. For whoever works on this: the thresholds in `layout.js` and `compose.js` were
 settled with the documents in `tests/docs` and some twenty others; `node tests/tools/score.mjs litcrit` prints how well a
 document with a known text comes out, and `node tests/tools/import.mjs <folder> <file>` shows the blocks of any file. Raise
-`PARSER` in `import/index.js` when a reader improves: books are then read again from their originals, and marks find their
-words.
+`PARSER` in `import/index.js` when a reader improves: books are then read again from their originals, by themselves while
+one is at home (`renew` in `store/library.js`) or at the latest when they are opened. The old text stays in use until the
+new one is complete; the reading place and the marks find their words.
