@@ -1,7 +1,7 @@
 /* One book being read: the text, the surface that shows it, the marks on it, the place in it. The interface around the
  * page only reads the signals of this object and calls its methods. */
 import { signal, computed, effect, untracked, batch } from '../../vendor/signals.js';
-import { doc as docOf, model, patch, setPlace, journalPlace, docs, reread, outdated, fetchDocument } from '../store/library.js';
+import { doc as docOf, model, patch, setPlace, journalPlace, docs, reread, outdated, underway, fetchDocument } from '../store/library.js';
 import { marks, marksOf, addMark, editMark, dropMark, undropMark, reanchor } from '../store/marks.js';
 import { pace, wordsFor } from '../store/sessions.js';
 import { stayAwake, mayStayAwake } from '../store/host.js';
@@ -36,7 +36,7 @@ export class Session {
       let d = docOf(this.id); if (!d || d.purged) throw Object.assign(new Error('This document is not in the library.'), { gone: true }); if (d.state === 'importing') { this.state.value = 'importing'; return; }
       if (d.state === 'failed') { this.trouble.value = { text: d.trouble, failed: true }; this.state.value = 'trouble'; return; }
       if (d.state === 'away') { this.stage.value = 'Looking for the file'; await fetchDocument(this.id, { progress: (p, stage) => { this.stage.value = stage === 'fetching' ? `Fetching the document, ${Math.round(p * 100)} %` : 'Preparing the text'; } }).catch(e => { throw Object.assign(new Error(e.message), { absent: e.code === 'absent' }); }); }
-      else if (outdated(d) && !d.held) { this.stage.value = 'Reading this document again with an improved reader'; await reread(this.id).catch(e => console.warn('kept the old extraction', e)); }
+      else if (outdated(d) || underway(this.id)) { const newer = outdated(d), say = p => { this.stage.value = `Reading this document again${newer ? ' with an improved reader' : ''}${p > .02 ? `, ${Math.round(p * 100)} %` : ''}`; }; say(0); await reread(this.id, { progress: say }).catch(e => console.warn('kept the old extraction', e)); }
       const m = await model(this.id, { progress: () => { this.stage.value = 'Preparing the text'; } }); if (this.closed) return; if (!m || !m.blocks.length) throw new Error(m ? 'No text was found in this document.' : 'The text of this document is not on this device.');
       d = docOf(this.id); const book = this.book = new Book(m, d); prepare(book); this.pics = new Pictures(book); this.model = m;
       if (d.madeOf !== m.made) { const lost = await reanchor(this.id, book); this.lost.value = lost; if (d.madeOf && d.pos) { const p = d.at && d.chars ? book.posAt(d.at / d.chars * book.chars) : d.pos; if (d.pos.b >= book.blocks.length) await patch(this.id, { pos: p }, { touch: false }); } await patch(this.id, { madeOf: m.made }, { touch: false }); }
@@ -107,7 +107,7 @@ export class Session {
   }
   /** The bookmark on the visible page, if there is one. */
   bookmark = computed(() => { void this.place.value; const l = this.marks.value.filter(m => m.kind === 'bm'); if (!l.length || !this.surface) return null; const s = this.surface.span(); return s ? l.find(m => m.at >= s[0] - 1 && m.at < s[1]) || null : null; });
-  async toggleBookmark() { const m = this.bookmark.peek(); if (m) { await dropMark(m.id); return { removed: m, undo: () => undropMark(m.id) }; } const p = this.surface.place(), B = this.book, t = B.text(p.b).slice(p.o); let q = t; for (let b = p.b + 1; q.length < 90 && b < Math.min(B.blocks.length, p.b + 4); b++) q += ' ' + B.text(b); return { added: await addMark({ doc: this.id, kind: 'bm', a: { b: p.b, o: p.o }, at: p.at, q: q.replace(/\s+/g, ' ').trim().slice(0, 140), pre: '', post: '', ...B.address(p) }) }; }
+  async toggleBookmark() { const m = this.bookmark.peek(); if (m) { await dropMark(m.id); return { removed: m, undo: () => undropMark(m.id) }; } const p = this.surface.place(), B = this.book; return { added: await addMark({ doc: this.id, kind: 'bm', a: { b: p.b, o: p.o }, at: p.at, q: B.after(p), pre: '', post: '', ...B.address(p) }) }; }
 
   /* ---------- finding ---------- */
   async find(q, opts = {}) {

@@ -46,7 +46,7 @@ export function compose(el, { type, layout, page }, book, env) {
   const lines = page.drop === 'foliate' ? (small ? 4 : 5) : 3, base = (line - (f.asc + f.desc) * fs) / 2 + f.asc * fs, tall = (lines - 1) * line + f.cap * fs, D = tall / f.cap, own = (lines * line - (f.asc + f.desc) * D) / 2 + f.asc * D;
   set('--drop-lines', lines); set('--drop-size', D.toFixed(2) + 'px'); set('--drop-up', (base + (lines - 1) * line - own).toFixed(2) + 'px'); set('--drop-box', tall.toFixed(2) + 'px'); set('--drop-top', (base - f.cap * fs).toFixed(2) + 'px'); set('--cap', f.cap);
   Object.assign(el.dataset, { align: justify ? 'justify' : type.align === 'center' ? 'center' : 'left', hyph: type.hyph && (justify || type.align !== 'center') ? '1' : '0', figs: type.figs, liga: type.liga ? '1' : '0', hstyle: type.hstyle, quote: type.quote, pageno: layout.pageno, small: small ? '1' : '0', kind: f.kind });
-  if (book) { el.lang = book.lang || ''; el.dir = book.rtl ? 'rtl' : 'ltr'; el.dataset.prose = book.prose ? '1' : '0'; }
+  if (book) { el.lang = book.lang || ''; el.dir = book.rtl ? 'rtl' : 'ltr'; el.dataset.prose = book.prose ? '1' : '0'; el.dataset.counted = book.counted ? '1' : '0'; }
   return { fs, line, measure, mx, chars: Math.round(chars), room, fits: want <= room };
 }
 

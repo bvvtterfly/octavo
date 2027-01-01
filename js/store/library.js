@@ -6,7 +6,7 @@ import { identify, readDocument, ImportError, Cancelled, fromName, PARSER } from
 import { thumbnail } from './thumbs.js';
 import { textOf } from '../import/inline.js';
 import { joinDocs, alike } from './merge.js';
-import { moveMarks } from './marks.js';
+import { moveMarks, reanchor } from './marks.js';
 import { moveSessions } from './sessions.js';
 
 export const docs = signal(new Map());
@@ -119,7 +119,7 @@ export const dismissJob = id => { const j = jobs.peek().find(x => x.id === id); 
 export function importFiles(files, { cols } = {}) { return Promise.all([...files].map(f => enqueue({ id: uid(), name: f.name || 'Document', file: f, cols }))).then(l => l.filter(Boolean)); }
 
 function enqueue(job) {
-  job.stop = new AbortController(); jobs.value = [...jobs.peek(), { id: job.id, name: job.name, stage: 'waiting', p: 0, stop: job.stop }];
+  job.stop = new AbortController(); jobs.value = [...jobs.peek(), { id: job.id, name: job.name, stage: 'waiting', p: 0, stop: job.stop, again: job.again }];
   return new Promise(ok => { queue.push({ job, ok }); pump(); });
 }
 async function pump() {
@@ -131,6 +131,7 @@ async function run(job) {
   const say = c => step(job.id, c); let id = job.docId || null;
   try {
     if (job.stop.signal.aborted) throw new Cancelled();
+    if (job.again) { await reread(id, { signal: job.stop.signal, quiet: job.again === true, progress: (p, stage) => say({ stage, p }) }); say({ stage: 'done', p: 1, doc: id }); return id; }
     say({ stage: 'opening' }); let bytes, name = job.name;
     if (id) { bytes = await original(id); if (!bytes) throw new ImportError('damaged', 'The original file is no longer on this device.'); await patch(id, d => ({ tries: (d.tries || 0) + 1 }), { touch: false }); }
     else {
@@ -145,17 +146,19 @@ async function run(job) {
     await digest(id, bytes, name, { signal: job.stop.signal, progress: (p, stage) => say({ stage, p }) });
     say({ stage: 'done', p: 1, doc: id }); return id;
   } catch (e) {
+    if (job.again && (job.again === true || e instanceof Cancelled || e.name === 'Cancelled')) { if (!(e instanceof Cancelled)) console.warn('kept the old extraction', e); dismissJob(job.id); return null; }
     if (e instanceof Cancelled || e.name === 'Cancelled') { if (id && !job.docId) await purge(id); else if (id) await patch(id, { state: 'failed', trouble: 'Reading was cancelled.' }, { touch: false }); dismissJob(job.id); return null; }
     const known = e instanceof ImportError || e instanceof StorageError; if (!known) console.error(e); else if (e.cause) console.error(e.cause);
     const words = known ? e.message : 'Something went wrong while reading this file.';
-    say({ stage: 'failed', error: words, code: e.code || (e.full ? 'full' : 'failed'), doc: id, file: job.file }); if (id) await patch(id, { state: 'failed', trouble: words }, { touch: false }).catch(() => {}); return null;
+    say({ stage: 'failed', error: words, code: e.code || (e.full ? 'full' : 'failed'), doc: id, file: job.file }); if (id && !job.again) await patch(id, { state: 'failed', trouble: words }, { touch: false }).catch(() => {}); return null;
   }
 }
 
-/** Extracts the text and stores it with its pictures. Also used to read a document again with a newer reader. */
-async function digest(id, bytes, name, { signal, progress, touch = true } = {}) {
+/** Extracts the text and stores it with its pictures. Also used to read a document again with a newer reader.
+ * carry: sees the new text before it takes the place of the old one, and says what else changes in the record. quiet: nobody is asked for a password. */
+async function digest(id, bytes, name, { signal, progress, touch = true, carry, quiet } = {}) {
   const d = docs.peek().get(id), pw = await db.get('kv', 'pw:' + id);
-  const r = await readDocument({ format: d.format, bytes, name }, { signal, progress, password: pw ? pw.v : undefined, askPassword: wrong => askPassword(name, wrong) });
+  const r = await readDocument({ format: d.format, bytes, name }, { signal, progress, password: pw ? pw.v : undefined, askPassword: quiet ? async () => null : wrong => askPassword(name, wrong) });
   const old = await db.keysOf('res', id); if (old.length) await db.del('res', ...old.filter(k => !/\/own$/.test(k)));
   let batchSize = 0, group = []; const flush = async () => { if (group.length) await db.put('res', ...group); group = []; batchSize = 0; };
   for (const a of r.assets.values()) { const b = a.bytes(); if (!b) continue; group.push({ k: `${id}/${a.id}`, doc: id, type: a.type, w: a.w, h: a.h, blob: new Blob([b], { type: a.type }) }); batchSize += b.length; if (batchSize > 8e6 || group.length > 24) await flush(); }
@@ -163,26 +166,55 @@ async function digest(id, bytes, name, { signal, progress, touch = true } = {}) 
 
   let cover = d.cover && d.cover.kind !== 'auto' ? d.cover : null;
   const front = r.coverBlob || (r.cover && new Blob([r.assets.get(r.cover).bytes()], { type: r.assets.get(r.cover).type }));
-  if (front) { const t = await thumbnail(front, 640).catch(() => null); if (t) { await keepPicture(id, 'front', t.blob, { w: t.w, h: t.h }); const first = r.blocks[0]; if (!cover && (r.cover || (first && first.k === 'fig' && first.t === 'page') || (first && first.k === 'fig' && first.c && first.c[0] === 0 && (first.c[3] - first.c[1]) * (first.c[4] - first.c[2]) > 0.55 * r.pages[0].w * r.pages[0].h))) cover = { kind: 'front' }; } }
+  if (front) { const t = await thumbnail(front, 640).catch(() => null); if (t) { await keepPicture(id, 'front', t.blob, { w: t.w, h: t.h }); const first = r.blocks[0]; if (!cover && (r.cover || (first && first.k === 'fig' && first.t === 'page') || (first && first.k === 'fig' && first.c && first.c[0] === 0 && (first.c[3] - first.c[1]) * (first.c[4] - first.c[2]) > 0.55 * r.pages[0].w * r.pages[0].h))) cover = { kind: 'front' }; if (cover && cover.kind === 'front' && old.length) cover = { ...cover, v: Date.now() }; } }
 
-  const { assets, coverBlob, password, meta, ...book } = r; await db.put('books', { id, made: Date.now(), ...book });
+  const { assets, coverBlob, password, meta, ...book } = r, more = carry ? await carry(book) : {}; await db.put('books', { id, made: Date.now(), ...book });
   if (password) await db.put('kv', { k: 'pw:' + id, v: password, t: Date.now(), local: true });
   // the first real paragraph, for the open book on the home page
-  let lead = null; if (!d.peek) { const i = r.blocks.findIndex((b, k) => b.k === 'p' && textOf(b.h).length > 160 && k > 0) , l = []; for (let k = Math.max(0, i), m = 0; i >= 0 && k < Math.min(r.blocks.length, i + 8) && m < 1100; k++) if (['p', 'quote', 'verse'].includes(r.blocks[k].k)) { const t = textOf(r.blocks[k].h).slice(0, 1100 - m).trim(); if (t) { l.push([r.blocks[k].k, t]); m += t.length; } } if (l.length) lead = { l, c: '', from: 'start' }; }
+  let lead = null; if (!d.peek || !d.pos) { const i = r.blocks.findIndex((b, k) => b.k === 'p' && textOf(b.h).length > 160 && k > 0) , l = []; for (let k = Math.max(0, i), m = 0; i >= 0 && k < Math.min(r.blocks.length, i + 8) && m < 1100; k++) if (['p', 'quote', 'verse'].includes(r.blocks[k].k)) { const t = textOf(r.blocks[k].h).slice(0, 1100 - m).trim(); if (t) { l.push([r.blocks[k].k, t]); m += t.length; } } if (l.length) lead = { l, c: '', from: 'start' }; }
   const n = r.report.pages || {}, doubtful = Object.keys(n).length, scans = Object.values(n).filter(f => f.includes('scan')).length, own = d.edited || {};
   await patch(id, {
     state: undefined, trouble: undefined, tries: undefined, format: r.format, parser: r.parser, words: r.words, chars: r.chars, lang: r.lang || meta.lang || '', rtl: r.rtl || undefined, pages: r.pages.length || undefined, notes: Object.keys(r.notes).length || undefined,
     doubtful: doubtful || undefined, scans: scans || undefined, series: meta.series || undefined, about: meta.about || undefined, publisher: meta.publisher || undefined, url: meta.url || undefined, cover: cover || undefined,
     ...(own.title ? {} : { title: meta.title || fromName(name) }), ...(own.author ? {} : { author: meta.author || undefined }), ...(own.year ? {} : { year: meta.year || undefined }),
-    ...(d.tags ? {} : { tags: [] }), subjects: meta.subjects && meta.subjects.length ? meta.subjects : undefined, ...(lead ? { peek: lead } : {}),
+    ...(d.tags ? {} : { tags: [] }), subjects: meta.subjects && meta.subjects.length ? meta.subjects : undefined, ...(lead ? { peek: lead } : {}), ...more,
   }, { touch });
 }
 
-/** Reads the original again, for instance after the reader has improved. Notes find their passages by their words. */
-export async function reread(id, { progress } = {}) {
-  const d = docs.peek().get(id), bytes = await original(id); if (!bytes) return fetchDocument(id, { progress });
-  await patch(id, { state: 'importing', tries: 1 }, { touch: false });
-  try { await digest(id, bytes, d.name, { progress, touch: false }); } catch (e) { await patch(id, { state: 'failed', trouble: e.message }, { touch: false }); throw e; }
+const under = new Map();          // what is being read again at this moment: id -> { done, hear }
+/** Reads a document again, for instance after the reader has improved. The text it has stays in use until the new one is complete;
+ * then one goes on at the same words, and the notes find their passages by theirs. */
+export function reread(id, { progress, signal, quiet } = {}) {
+  let w = under.get(id); if (!w) { under.set(id, w = { hear: new Set() }); w.done = afresh(id, { signal, quiet, progress: (p, stage) => w.hear.forEach(f => f(p, stage)) }).finally(() => under.delete(id)); }
+  if (progress) w.hear.add(progress); return w.done;
 }
-export const outdated = d => d.parser && PARSER[d.format] > d.parser;
+export const underway = id => under.has(id);
+async function afresh(id, { progress, signal, quiet }) {
+  const d = docs.peek().get(id), v = PARSER[d.format], bytes = await original(id); if (!bytes) return fetchDocument(id, { progress });
+  const old = await db.get('books', id).catch(() => null), had = !!old && Array.isArray(old.blocks), whole = had && !d.state;
+  await patch(id, x => whole ? { again: [v, x.again && x.again[0] === v ? x.again[1] + 1 : 1] } : { state: 'importing', tries: 1 }, { touch: false });
+  try { await digest(id, bytes, d.name, { progress, signal, quiet, touch: false, carry: had ? now => carried(id, old, now).catch(e => { console.warn('The place is only roughly kept', e); return {}; }) : undefined }); }
+  catch (e) { if (!whole) await patch(id, { state: 'failed', trouble: e.message }, { touch: false }); throw e; }
+  const m = await db.get('books', id), { Book } = await import('../reader/book.js'), lost = await reanchor(id, new Book(m, docs.peek().get(id)));
+  await patch(id, { again: undefined, ...(lost ? {} : { madeOf: m.made }) }, { touch: false });          // what was lost is reported when the book is opened
+}
+/** The place in a new version of the text: at the words where reading stopped. */
+async function carried(id, old, now) {
+  const d = docs.peek().get(id); if (!d.pos) return {}; const [{ Passage, twin }, { Book }, { peekAt }] = await Promise.all([import('../reader/letters.js'), import('../reader/book.js'), import('../reader/session.js')]);
+  const was = new Book(old, d), book = new Book(now, d), A = new Passage(was, 0, was.blocks.length), Z = new Passage(book, 0, book.blocks.length), i = A.index(d.pos), near = i / Math.max(1, A.s.length) * Z.s.length, k = i && twin(A, i, Z, near);
+  const p = (i && Z.place(k < 0 ? Math.round(near) : k)) || { b: 0, o: 0 }, at = book.abs(p); return { pos: p, at, frac: Math.min(1, at / Math.max(1, book.chars - 1)), peek: peekAt(book, p) };
+}
+/** Whether an older reader has read it. After four attempts that were cut short it keeps the text it has. */
+export const outdated = d => !!d.parser && PARSER[d.format] > d.parser && !(d.again && d.again[0] === PARSER[d.format] && d.again[1] > 3);
+/** Reads a document again because somebody asked for it. */
+export const readAgain = id => enqueue({ id: uid(), name: docs.peek().get(id).title, docId: id, again: 'asked' });
+/** After an update: what an older reader has read is read again while nobody is reading, the last books first. calm() says whether now is a good time. */
+export async function renew(calm) {
+  const last = d => Math.max(d.openedAt || 0, d.addedAt || 0), due = d => !!d && outdated(d) && !d.state && !d.deletedAt && !d.purged && !under.has(d.id);
+  for (const { id } of [...docs.peek().values()].filter(due).sort((a, b) => last(b) - last(a)).slice(0, 8)) {
+    while (running || !calm()) await new Promise(r => setTimeout(r, 1200));
+    const d = docs.peek().get(id); if (!due(d) || !(await db.get('files', id))) continue;
+    for (const j of jobs.peek()) if (j.again === true && j.stage === 'done') dismissJob(j.id); await enqueue({ id: uid(), name: d.title, docId: id, again: true });
+  }
+}
 export { batch };

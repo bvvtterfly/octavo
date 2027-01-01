@@ -1,6 +1,6 @@
 /* How two versions of the same record become one. The account copy and backups both rely on these few rules:
  * the newer details win; the newer place in the text wins on its own; what only concerns one device stays there. */
-const LOCAL = ['state', 'trouble', 'tries', 'madeOf', 'held'], PLACE = ['pos', 'at', 'frac', 'posT', 'peek'];
+const LOCAL = ['state', 'trouble', 'tries', 'madeOf', 'again'], PLACE = ['pos', 'at', 'frac', 'posT', 'peek'];
 
 /** A document's record without what only concerns this device. */
 export function shared(d) { const o = {}; for (const [k, v] of Object.entries(d)) if (v !== undefined && !LOCAL.includes(k)) o[k] = v; return o; }

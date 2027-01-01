@@ -1,8 +1,10 @@
 /* Paras -> the book model: inline HTML, linked notes, heading levels, contents, page marks, source boxes. */
 import { union } from './geometry.js';
 import { F } from './lines.js';
-import { hyphenJoin } from './words.js';
+import { hyphenJoin, mendHyphens, mendQuotes } from './words.js';
 import { MARKER } from './compose.js';
+import { divisionOf, labelOf } from '../divisions.js';
+import { apart, author, titlePage } from './front.js';
 
 export const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const escA = s => esc(s).replace(/"/g, '&quot;');
@@ -127,7 +129,7 @@ function linkNotes(res, ctx) {
   // endnotes: numbered entries under a "Notes" heading, matched to the numbers in the text run by run
   const ends = []; let on = false, depth = 0;
   for (const p of res.paras) {
-    if (p.kind === 'h') { if (p.notesHead) { on = true; depth = p.level; } else if (on && (p.bibHead || (p.level <= depth && !p.numeral))) on = false; continue; }
+    if (p.kind === 'h') { if (p.notesHead) { on = true; depth = p.level; } else if (on && (p.bibHead || (p.level <= depth && !p.numeral && !p.again))) on = false; continue; }
     if (!on || !p.runs) continue;
     const r0 = p.runs.find(r => r.ref !== undefined || (r.s !== undefined && r.s)), t = p.marker || (r0 && r0.ref) || (r0 && /^\s*\[?(\d{1,3})\]?[.)]?\s/.exec(r0.s || '') || [])[1];
     const v = parseInt(String(t || '').replace(/\D/g, ''), 10); if (v) { ends.push({ v, p }); p.isNote = true; }
@@ -197,54 +199,37 @@ function headingLevels(paras, st) {
   // numbered sections know their own depth
   const num = hs.filter(p => depth(p.text) > 0 && !p.numeral && !/^H/.test(p.role || '') && !(p.outline && outlined));
   if (num.length >= 3) { const top = Math.min(...num.filter(p => depth(p.text) === 1).map(p => p.level).concat(9)); if (top < 9) for (const p of num) p.level = Math.min(5, top + depth(p.text) - 1); for (const p of hs) if (!num.includes(p) && p.numeral !== true && top < 9 && sig(p) === sig(num.find(q => depth(q.text) === 1) || num[0])) p.level = top; }
+  // the same label a second time, as in the notes at the end, names no new chapter; but the chapters of each part may be counted anew
+  let since = new Set(), ends = null; const ever = new Set();
+  for (const p of hs) { if (p.notesHead) ends = p; const d = divisionOf(p.text), k = d && labelOf(p.text); if (!k) continue; if (since.has(k) || (ends && ever.has(k))) { p.again = true; continue; } if (d === 1) since = new Set(); since.add(k); ever.add(k); }
+  // chapters stand level, and parts above them, however small or uneven the type they are set in
+  const kind = d => hs.filter(p => divisionOf(p.text) === d && !p.again), parts = kind(1), chapters = kind(2), usual = l => { const n = new Map(); for (const p of l) n.set(p.level, (n.get(p.level) || 0) + 1); return [...n].sort((x, y) => y[1] - x[1] || x[0] - y[0])[0][0]; };
+  if (!outlined && chapters.length > 1 && ![...parts, ...chapters].some(p => /^H/.test(p.role || ''))) {
+    const base = usual(chapters); for (const p of chapters) p.level = base;
+    if (parts.length && parts.length <= chapters.length && hs.indexOf(parts[0]) < hs.indexOf(chapters[0])) {
+      const top = usual(parts), from = hs.indexOf(parts[0]); if (top >= base) hs.forEach((p, i) => { if (!chapters.includes(p)) p.level = p.level < base || (p.level === base && i < from) ? 1 : Math.min(5, 2 + p.level - base); });
+      for (const p of parts) p.level = top < base ? top : 1; if (top >= base) for (const p of chapters) p.level = 2;
+    }
+  }
+  if (ends) for (const p of hs) if (p.again && hs.indexOf(p) > hs.indexOf(ends)) p.level = Math.min(6, Math.max(p.level, ends.level + 1));
   // no gaps, and levels start at 1
   const used = [...new Set(hs.map(p => p.level))].sort((a, b) => a - b); hs.forEach(p => { p.level = used.indexOf(p.level) + 1; });
 }
 
-/** Names, places, dates and addresses rather than running prose. */
-const nameish = t => { const w = t.match(/\p{L}{3,}/gu) || []; return /@|\b(universit|institut|department|faculty|college|school|press|by|von|par|por)\b/i.test(t) && t.length < 260 || (t.length < 260 && w.length < 40 && w.filter(x => /^\p{Lu}|^[\u0590-\u08ff]/u.test(x)).length >= 0.6 * w.length); };
-const NUMBERED_HEAD = /^(\d+(\.\d+)*|[IVX]+)[.)]?\s+\p{Lu}/u;
-function titlePage(paras, st, pages) {
-  const firsts = paras.filter(p => !p.fig).slice(0, 30), p0 = firsts.length ? firsts[0].page : 0;
-  let best = null;
-  for (const p of firsts) {
-    if (p.page > p0 + 1) break;
-    if (['p', 'quote'].includes(p.kind) && p.n > 260) break;
-    if (/^\W*(contents|table of contents|abstract|فهرست( مطالب)?)\W*$/i.test(p.text)) continue;
-    if ((p.kind === 'h' || p.ctr) && p.z >= 1.22 * st.z && p.n > 2 && !p.numeral && (!best || p.z > best.z * 1.05)) best = p;
-  }
-  if (!best || /^(contents|abstract|preface|introduction|chapter|فهرست)/i.test(best.text)) return null;
-  const twins = paras.filter(p => p.kind === 'h' && Math.abs(p.z - best.z) < 0.3 && p !== best && p.page > best.page).length;
-  if (twins && best.f.lines.filter(l => !l.fig).length > 6 && best.page === p0 && twins >= 1 && !(best.z > 1.05 * Math.max(...paras.filter(p => p.kind === 'h' && p !== best).map(p => p.z)))) return null;
-  best.kind = 'title';
-  const i = paras.indexOf(best), look = p => [Math.round(p.z), p.bold > 0.85, p.sc > 0.85, p.caps > 0.9, p.ital > 0.9].join();
-  const styles = new Set(paras.filter(p => p.kind === 'h' && p.page > best.page).map(look));
-  for (let j = i + 1; j < paras.length && j < i + 24; j++) {      // authors, affiliations, dates: whatever stands between the title and the text
-    const p = paras[j]; if (p.fig) continue;
-    if (p.page !== best.page || p.kind === 'title' || p.kind === 'hr' || p.kind === 'toc' || p.n > 700) break;
-    if (/^\W*(abstract|contents|introduction|summary|keywords|zusammenfassung|résumé|resumen|چکیده|مقدمه|دیباچه|پیشگفتار)\b/i.test(p.text + ' ')) break;
-    if (p.kind === 'h' && (styles.has(look(p)) || NUMBERED_HEAD.test(p.text))) break;
-    if (['p', 'quote'].includes(p.kind) && !p.ctr && (p.lines.length > 3 || (p.f !== best.f && p.f.col))) break;
-    if (!p.ctr && !nameish(p.text)) break;
-    p.kind = 'by';
-  }
-  for (let j = i - 1; j >= 0; j--) if (paras[j].kind === 'h' && paras[j].page === best.page) paras[j].kind = 'by';
-  return best;
-}
-
 export function toBook(res, pages, st, vocab, info) {
-  const ctx = { vocab, refs: [], count: { hyphens: 0 }, stuck: info.stuck || new Set() }, paras = res.paras.filter(p => p.fig || (p.lines && p.lines.length));
+  const ctx = { vocab, refs: [], count: { hyphens: 0, quotes: 0 }, stuck: info.stuck || new Set() }, paras = res.paras.filter(p => p.fig || (p.lines && p.lines.length));
   paras.forEach(p => p.lines && p.lines.forEach(l => { l.flow = l.flow ?? (p.f.p.i + '.' + p.f.p.flows.indexOf(p.f)); }));
   for (let i = 0; i < paras.length; i++) {        // a run of large centred lines is a title page or a notice, not a run of headings
     let j = i; const like = p => p && p.kind === 'h' && p.hs < 8 && !p.numeral && p.page === paras[i].page && Math.abs(p.z - paras[i].z) < 0.3; if (!like(paras[i])) continue;
     while (like(paras[j + 1])) j++; if (j - i >= 2 && paras.slice(i, j + 1).reduce((n, p) => n + p.n, 0) > 110) for (let k = i; k <= j; k++) { paras[k].kind = 'p'; if (paras[k].ctr) paras[k].align = 'center'; } i = j;
   }
-  const title = titlePage(paras, st, pages);
+  const title = titlePage(paras, st, info); apart(paras, st);
   headingLevels(paras, st);
   // every printed page starts at some para
   const seen = new Set();
   for (const p of paras) { const first = p.fig ? p.page : p.lines[0].p; if (!seen.has(first)) { p.startsPage = true; seen.add(first); } if (!p.fig) p.lines.forEach(l => seen.add(l.p)); }
   for (const p of paras) if (!p.fig) p.runs = runsOf(p, ctx);
+  ctx.count.hyphens += mendHyphens(paras.flatMap(p => p.runs && !['pre', 'bib', 'toc'].includes(p.kind) ? p.runs.filter(r => r.s && !r.raw && !r.u) : []), vocab); ctx.count.quotes = mendQuotes(paras.filter(p => p.runs && p.kind !== 'pre'), F.MONO);
   const notes = linkNotes({ paras, notes: res.notes }, ctx);
 
   // printed contents: depth from indentation
@@ -275,7 +260,8 @@ export function toBook(res, pages, st, vocab, info) {
       if (p.kind === 'h') { b.l = p.level; if (p.numeral) b.num = 1; }
       if (p.kind === 'li') { b.m = p.marker; b.l = p.depth || 0; }
       if (p.kind === 'toc') { b.l = p.depth || 0; const t = /^(.*?)[\s.·…]*\s([\divxlc]+)$/i.exec(p.text); if (t) b.h = r.h.replace(/(?:\s?[.·…]){3,}\s*(?=[\divxlc]*(<[^>]*>)*$)/i, ' ').replace(/\s+([\divxlc]+)((?:<[^>]*>)*)$/i, ' <span class="tp">$1</span>$2'); }
-      if (p.epi && p.kind === 'verse') b.epi = 1;
+      if (p.epi && p.kind === 'verse') b.epi = 1; if (p.far) b.far = 1;
+      if (p === title && p.i && p.startsPage && list.reduce((n, q) => n + (q.page === p.page && q.n ? q.n : 0), 0) < 400) b.leaf = 1;       // a title page
       if (p.align) b.a = p.align; if (p.kind === 'verse' && p.ctr) b.a = 'center';
       const rt = p.lines.reduce((n, l) => n + (l.rtl ? 1 : -1), 0) > 0; if (rt !== info.rtl) b.d = rt ? 'rtl' : 'ltr';
       b.s = boxes(p.lines);
@@ -287,7 +273,7 @@ export function toBook(res, pages, st, vocab, info) {
   for (const id in notes) { const n = notes[id]; if (n.para) { n.b = n.para.i; n.h = blocks[n.para.i].h.replace(/<i class="pg"[^>]*><\/i>/g, '').replace(/^(\s*<[^>]+>)*\s*\[?\d{1,3}\]?[.)]?\s*/, (m, t) => t || ''); delete n.para; } }
   book.toc = contents(list, info, book);
   book.title = title ? blocks[title.i].h.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').trim() : null;
-  const by = list.find(p => p.kind === 'by' && /^(by\s+)?(\p{Lu}[\p{L}.'’-]+\s+){1,3}\p{Lu}[\p{L}'’-]+$/u.test(p.text)); book.byline = by ? by.text.replace(/^by\s+/i, '') : null;
+  book.byline = author(list, title);
   return { book, ctx, list };
 }
 
@@ -308,7 +294,7 @@ function contents(list, info, book) {
   for (let i = 0; i < list.length; i++) {
     const p = list[i]; if (p.kind !== 'h') continue;
     let t = plain(i), n = list[i + 1];
-    if ((p.numeral || /^(chapter|book|part|section|act|canto|letter|lecture|essay|appendix|kapitel|chapitre|فصل|باب|بخش)\b/i.test(t)) && t.length < 24 && n && n.kind === 'h' && !n.numeral && n.page === p.page) { t += (/[.:]$/.test(t) ? ' ' : '. ') + plain(i + 1); book.blocks[i + 1].sub = 1; out.push({ t, l: Math.min(p.level, n.level), b: i, o: 0 }); i++; continue; }
+    if ((p.numeral || /^(chapter|book|part|section|act|canto|letter|lecture|essay|appendix|kapitel|chapitre|فصل|باب|بخش)\b/i.test(t)) && t.length < 24 && n && n.kind === 'h' && !n.numeral && n.page === p.page && !divisionOf(n.text)) { t += (/[.:]$/.test(t) ? ' ' : '. ') + plain(i + 1); book.blocks[i + 1].sub = 1; out.push({ t, l: Math.min(p.level, n.level), b: i, o: 0 }); i++; continue; }
     out.push({ t, l: p.level, b: i, o: 0 });
   }
   return out;

@@ -5,7 +5,7 @@
 
 /* scrolling */
 .flow { position: absolute; inset: 0; overflow: hidden auto; overscroll-behavior: contain; overflow-anchor: none; outline: none; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink, #888) 28%, transparent) transparent; -webkit-overflow-scrolling: touch; background: var(--paper); }          /* the paper also lies under the scroll bar */
-.flowing { min-height: 100%; padding: calc(var(--my) + 36px + env(safe-area-inset-top, 0px)) 0 0; }
+.flowing { min-height: 100%; padding: calc(var(--my) + 36px + var(--safe-t)) 0 0; }
 .column { width: var(--measure); max-width: calc(100% - 20px); margin-inline: auto; position: relative; }
 .chunk { display: flow-root; }
 .probe { position: absolute !important; inset-inline: 0; top: 0; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
@@ -24,7 +24,7 @@
 .leaf[data-per="2"]::after { content: ''; position: absolute; inset-block: 0; left: 50%; width: 90px; transform: translateX(-50%); pointer-events: none; background: linear-gradient(90deg, transparent, rgb(0 0 0 / .035) 38%, rgb(0 0 0 / .10) 50%, rgb(0 0 0 / .035) 62%, transparent); } .leaf[data-per="2"][data-tone="dark"]::after { background: linear-gradient(90deg, transparent, rgb(0 0 0 / .16) 38%, rgb(0 0 0 / .34) 50%, rgb(0 0 0 / .16) 62%, transparent); }
 
 /* a border around the page */
-.frame { position: absolute; inset: max(9px, env(safe-area-inset-top, 0px)) 9px 9px; pointer-events: none; z-index: 3; color: color-mix(in srgb, var(--accent) 55%, var(--paper)); } .frame:not([data-frame]), .frame[data-frame="none"] { display: none; }
+.frame { position: absolute; inset: max(9px, var(--safe-t)) 9px 9px; pointer-events: none; z-index: 3; color: color-mix(in srgb, var(--accent) 55%, var(--paper)); } .frame:not([data-frame]), .frame[data-frame="none"] { display: none; }
 .frame[data-frame="rule"] { border: 1px solid currentColor; } .frame[data-frame="double"] { border: 3px double currentColor; }
 .frame[data-frame="margins"] { inset-block: 0; border-inline: 1px solid currentColor; opacity: .7; } .frame[data-frame="margins"]::before { content: ''; position: absolute; inset: 0 3px; border-inline: 1px solid currentColor; opacity: .5; }
 .frame[data-frame="corners"] { --l: 1.5px; background: linear-gradient(currentColor, currentColor) 0 0 / 30px var(--l), linear-gradient(currentColor, currentColor) 0 0 / var(--l) 30px, linear-gradient(currentColor, currentColor) 100% 0 / 30px var(--l), linear-gradient(currentColor, currentColor) 100% 0 / var(--l) 30px, linear-gradient(currentColor, currentColor) 0 100% / 30px var(--l), linear-gradient(currentColor, currentColor) 0 100% / var(--l) 30px, linear-gradient(currentColor, currentColor) 100% 100% / 30px var(--l), linear-gradient(currentColor, currentColor) 100% 100% / var(--l) 30px; background-repeat: no-repeat; }

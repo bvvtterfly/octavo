@@ -20,11 +20,12 @@ const family = b => !b ? 'top' : b.k === 'fig' ? 'fig' : b.k === 'title' || b.k 
 export function blockHtml(book, i) {
   const b = book.blocks[i], p = book.blocks[i - 1], n = book.blocks[i + 1], cls = ['b', 'k-' + b.k, 'a-' + family(p)]; let tag = 'p', h = inline(book, b.h || ''), more = '', inner = null;
   if (b.a) cls.push('to-' + b.a);
-  if (b.d) more += ` dir="${b.d}"`;
+  if (b.far) cls.push('far'); if (b.d) more += ` dir="${b.d}"`;
   switch (b.k) {
     case 'h': {
-      tag = 'h' + Math.min(6, (b.l || 1) + 1); cls.push('l' + (b.l || 1)); if (b.num) cls.push('num'); if (b.sub) cls.push('sub');
-      const part = book.opens.get(i); if (part) cls.push('open'); if (n && n.k === 'h' && n.sub) cls.push('has-sub'); break;
+      const l = b.l || 1, gathers = x => x && x.k === 'h' && (x.l || 1) <= book.shift;       // the part above its first chapter is set like the label of a title
+      tag = 'h' + Math.min(6, l + 1); cls.push('l' + Math.max(1, l - (book.shift || 0))); if (b.num) cls.push('num'); if (b.sub || (gathers(p) && !gathers(b))) cls.push('sub');
+      const part = book.opens.get(i); if (part) cls.push('open'); if (n && n.k === 'h' && (n.sub || (gathers(b) && !gathers(n)))) cls.push('has-sub'); break;
     }
     case 'p': {
       const t = book.text(i); if (p && (p.k === 'quote' || p.k === 'verse' || p.k === 'cite' || p.k === 'math' || (p.k === 'fig' && p.t === 'eq')) && /^[\p{Ll},;:.)]/u.test(t)) cls.push('goes-on');
@@ -42,7 +43,7 @@ export function blockHtml(book, i) {
     case 'math': tag = 'div'; break;
     case 'table': tag = 'div'; inner = `<div class="sideways" tabindex="0">${h}</div>`; break;
     case 'hr': tag = 'div'; cls.push(b.sym ? 'mark' : 'gap'); more += ' role="separator"'; inner = h; break;
-    case 'title': tag = 'h1'; break;
+    case 'title': tag = 'h1'; if (b.leaf) cls.push('alone'); break;
     case 'fig': {
       tag = 'figure'; cls.push('t-' + b.t); if (b.why) cls.push('w-' + b.why); const pg = b.pg !== undefined ? inline(book, `<i class="pg" data-p="${b.pg}"></i>`) : '';
       if (b.t === 'gone') inner = pg + `<span class="gone">${esc(b.alt || 'Picture')}${b.src ? ` <a target="_blank" rel="noopener noreferrer" href="${escA(b.src)}">(on the web)</a>` : ''}</span>`;

@@ -38,6 +38,36 @@ export function hyphenJoin(head, tail, vocab, softHyphen) {
   return '';
 }
 
+const DIVIDED = /(?<![\p{L}\p{N}'’-])(\p{L}{2,})-(\p{Ll}{2,})(?![\p{L}\p{N}-])/gu, FORE = /^(?:re|co|pre|non|anti|ex|semi|sub|un|de|bi|tri|pro|neo|mid|self|multi|inter|over|under|up)$/i;
+/** Hyphens from the line ends of an earlier edition that stand in the middle of a line now ("earl-ier"). A file gives itself away by
+ * several words that the book itself writes without the hyphen and of which one half is no word at all. Only there do hyphens go,
+ * from these and from whatever else the book usually writes in one word. Returns how many were taken out. */
+export function mendHyphens(runs, vocab) {
+  const more = (a, b) => { const j = vocab.n(a + b); return j > 1 && j > vocab.n(a + '-' + b); }, sure = (a, b) => more(a, b) && !FORE.test(a) && !(vocab.n(a) && vocab.n(b)), all = f => { let n = 0; for (const r of runs) for (const [, a, b] of r.s.matchAll(DIVIDED)) if (f(a, b)) n++; return n; };
+  if (all(sure) < 3) return 0; let n = 0; const goes = (a, b) => sure(a, b) || (more(a, b) && !(/^(?:re|co|pre|un)$/i.test(a) && vocab.n(b)));
+  for (const r of runs) r.s = r.s.replace(DIVIDED, (w, a, b) => goes(a, b) ? (n++, a + b) : w); return n;
+}
+
+const ELIDED = /^(?:em|cause|cos|coz|til|till|tis|twas|twere|twill|twould|n|nuff|bout|round|kay|er|ere|neath|gainst|spect|scuse|im|ave|alf|s|d|ll|re|ve|t)(?!\p{L})/iu, EASTERN = /[\u0590-\u08ff]/;
+/** Where a file has curved quotation marks and yet straight apostrophes, the latter were lost on its way; they are set to match, and a
+ * narrow space keeps two closing marks together. Each sign stays one sign, so that places in the text keep their numbers. */
+export function mendQuotes(paras, code) {
+  const texts = paras.map(p => p.runs.filter(r => r.s && !r.raw && !(r.f & code))), count = re => texts.reduce((n, l) => n + l.reduce((m, r) => m + (r.s.match(re) || []).length, 0), 0), curved = count(/[“”„]/g);
+  if (curved < 12 || count(/"/g) * 10 > curved || !count(/'/g)) return 0;
+  let n = 0;
+  const turn = (s, i) => {
+    const a = s[i - 1] || ' ', z = s[i + 1] || ' ', opens = /[\s(\[“„‘—–-]/.test(a); if (EASTERN.test(a + z)) return "'";
+    if (/\p{L}/u.test(z)) return opens ? (ELIDED.test(s.slice(i + 1, i + 10)) ? '’' : '‘') : /[\p{L}\p{N}.)\]]/u.test(a) ? '’' : "'";
+    if (/\d/.test(z)) return opens ? '’' : "'"; if (/\d/.test(a) || (/(?<!\p{L})\p{L}$/u.test(s.slice(Math.max(0, i - 2), i)) && !/[ons]/i.test(a))) return "'";       // feet, minutes, primes
+    return /[\p{L}.,;:!?…)\]—–-]/u.test(a) ? '’' : "'";
+  };
+  for (const l of texts) {
+    let s = ''; const at = l.map(r => { s += r.sp ? ' ' : ''; const o = s.length; s += r.s; return o; }); if (!s.includes("'")) continue;
+    const t = s.replace(/'/g, (c, i) => { const q = turn(s, i); if (q !== c) n++; return q; }).replace(/(?<=[’‘]) (?=”)|(?<=“) (?=‘)/g, '\u202f'); l.forEach((r, k) => { r.s = t.substr(at[k], r.s.length); });
+  }
+  return n;
+}
+
 /** Restores word breaks in letter-spaced capitals whose spaces were lost ("CHAPTERONE"). */
 export function resplit(s, vocab) {
   const low = s.toLowerCase(), n = low.length; if (n < 6 || vocab.n(s)) return s;

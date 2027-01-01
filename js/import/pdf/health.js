@@ -13,6 +13,7 @@ function profile(s) {
   }
   return { n, letters: n ? let_ / n : 0, digits: n ? dig / n : 0, bad: n ? bad / n : 0, latin: lat, vowels: lat ? vow / lat : 0, quiet };
 }
+const SIGNS = /^[\s.,;:!?'"()[\]“”‘’‚„«»‹›…–—―\-·•*†‡§/&]+$/;
 const COMMON = /\b(the|and|of|to|in|is|that|der|die|und|les|des|que|del|los|van|het)\b/gi;
 
 /** Returns Map(font id -> 'bad' | function that repairs its strings). */
@@ -23,6 +24,7 @@ export function fontHealth(raws, fonts) {
   for (const [f, s] of text) {
     const st = fonts.get(f) || {}; if (st.math || /symbol|dingbat|wingding|webding|ornament/i.test(st.name || '')) continue;
     const p = profile(s); const mixed = motley(s); if (p.n < 24 || (!sick(p) && !mixed)) continue;
+    if (SIGNS.test(s) && new Set(s.replace(/\s/g, '')).size <= 6) continue;      // some files keep the quotation marks or the exclamation mark in a font of their own
     // Some writers give the space a control code and everything else its proper one.
     const plain = x => x.replace(/[\u0001-\u001f]/g, ' ');
     if (!mixed && /[\u0001-\u001f]/.test(s) && !sick(profile(plain(s)))) { out.set(f, plain); continue; }

@@ -3,6 +3,7 @@
 import { signal, computed } from '../../vendor/signals.js';
 import { db, uid } from './db.js';
 import { tell, listen } from './bus.js';
+import { letters } from '../reader/letters.js';
 
 export const marks = signal(new Map());
 export const live = computed(() => [...marks.value.values()].filter(m => !m.x));
@@ -37,14 +38,17 @@ export const moveMarks = async (from, to) => { const t = Date.now(); return take
 export const dropMark = id => editMark(id, { x: Date.now() });
 export const undropMark = id => editMark(id, { x: undefined });
 
-/** Finds marks again in a freshly extracted text. book: { text(b), blocks, abs(pos), posAt(at), find(string, from) }. */
+/** Finds marks again in a freshly extracted text, and takes over how their words are written there. */
 export async function reanchor(doc, book) {
   let lost = 0; for (const m of [...marks.peek().values()]) {
     if (m.doc !== doc || m.x) continue;
     const now = m.kind === 'hl' && m.a.b < book.blocks.length ? book.slice(m.a, m.z) : null, here = m.kind !== 'hl' ? true : now !== null && (now === m.q || (m.cut && now.startsWith(m.q))); if (here && m.kind === 'hl') continue;
     const words = m.kind === 'hl' ? m.q : m.q || ''; if (!words) continue;
     const hit = book.locate(words, m.pre || '', m.post || '', m.at || 0);
-    if (hit) await editMark(m.id, { a: hit.a, z: m.kind === 'hl' ? hit.z : undefined, at: hit.at, adrift: undefined, ...(book.address ? book.address(hit.a) : {}) }); else { lost++; await editMark(m.id, { adrift: true }); }
+    if (hit) {
+      const hl = m.kind === 'hl', now = hl ? book.context(hit.a, hit.z) : { q: book.after(hit.a) }, [x, y] = [words, now.q].map(t => letters(t).s), n = m.cut || !hl ? Math.min(x.length, y.length) : Infinity, same = x.length > 0 && x.slice(0, n) === y.slice(0, n);
+      await editMark(m.id, { a: hit.a, z: hl ? hit.z : undefined, at: hit.at, adrift: undefined, ...book.address(hit.a), ...(same ? { q: m.cut ? now.q.slice(0, m.q.length) : now.q, ...(hl ? { pre: now.pre, post: now.post } : {}) } : {}) });
+    } else { lost++; await editMark(m.id, { adrift: true }); }
   }
   return lost;
 }

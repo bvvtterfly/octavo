@@ -18,7 +18,7 @@ import { Safekeeping } from './safekeeping.js';
 import { facility } from '../store/host.js';
 import { db, openStorage, askToPersist } from '../store/db.js';
 import { loadPrefs, flushPrefs } from '../store/prefs.js';
-import { loadLibrary, docs } from '../store/library.js';
+import { loadLibrary, docs, renew } from '../store/library.js';
 import { loadMarks } from '../store/marks.js';
 import { loadSessions } from '../store/sessions.js';
 import { dressHouse } from './dressing.js';
@@ -56,5 +56,6 @@ export async function boot(root) {
   effect(dressHouse); const kept = await openStorage(); await loadPrefs(); await Promise.all([loadLibrary(), loadMarks(), loadSessions(), wearFaces()]);
   root.textContent = ''; render(html`<${App} />`, root); if (kept) askToPersist(); onFonts(wearFaces); startMirror({ wanted: computed(() => ui.value.sync !== false), keepFiles: computed(() => ui.value.files !== false) }).catch(e => console.warn('No account storage', e)); facility('downloads', 1);
   const save = () => { if (document.hidden) { mirror.push(); flushPrefs(); } }; document.addEventListener('visibilitychange', save); addEventListener('pagehide', () => flushPrefs());
+  setTimeout(() => renew(() => route.peek().at !== 'book' && !document.hidden).catch(e => console.warn('Not read again', e)), 1600);
   addEventListener('unhandledrejection', e => { if (e.reason && e.reason.name === 'StorageError') toast(e.reason.message, { kind: 'bad', ms: 9000 }); });
 }

@@ -11,7 +11,7 @@ export class Facsimile {
     this.host = host; this.s = s; this.book = s.book; const box = this.box = el('div', 'org-scroll', host); box.tabIndex = -1; this.bed = el('div', 'org-bed', box);
     box.addEventListener('scroll', () => this.#scrolled(), { passive: true });
     box.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); this.scale(this.z * Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * .009), this.#at(e)); }, { passive: false });
-    this.#fingers(); this.#taps(); this.sizes = new ResizeObserver(() => { const w = box.clientWidth, h = box.clientHeight; if (!w || !h || this.dead || !this.ready || (w === this.w && h === this.h)) return; const keep = this.place(), wide = w !== this.w; this.w = w; this.h = h; if (wide) this.refit(); this.goTo(keep, { quietly: true }); }); this.sizes.observe(box);
+    this.#fingers(); this.#taps(); this.sizes = new ResizeObserver(() => { const w = box.clientWidth, h = box.clientHeight; if (!w || !h || this.dead || !this.ready || (w === this.w && h === this.h)) return; const wide = w !== this.w, keep = (wide && this.seen) || this.place(); this.w = w; this.h = h; if (wide) this.refit(); this.goTo(keep, { quietly: true }); }); this.sizes.observe(box);
   }
   get z() { return this.zoom.peek(); }
   #at(e) { const r = this.box.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
@@ -52,9 +52,11 @@ export class Facsimile {
   picked() { const s = getSelection(); return s && s.rangeCount && !s.isCollapsed && String(s).trim() ? s.getRangeAt(0) : null; }
 
   /* ---------- moving ---------- */
+  /** The place now. It is kept for the moment when the window becomes wider or narrower: then lines break anew before anything can be measured. */
+  #note() { if (this.box.clientWidth === this.w || !this.seen) this.seen = this.place(); return this.seen; }
   #scrolled() {
-    if (!this.ready) return; this.window(); if (!this.raf) this.raf = requestAnimationFrame(() => { this.raf = 0; if (this.dead || !this.ready) return; const now = performance.now(); if (now - (this.told || 0) > 110 && !this.still()) { this.told = now; this.hooks.moved(this.place()); } });
-    clearTimeout(this.rest); this.rest = setTimeout(() => { if (this.dead || !this.ready) return; this.window(true); if (this.still()) return; const p = this.place(); this.hooks.moved(p); this.hooks.settled(p); }, 180);
+    if (!this.ready) return; this.window(); if (!this.raf) this.raf = requestAnimationFrame(() => { this.raf = 0; if (this.dead || !this.ready) return; const now = performance.now(); if (now - (this.told || 0) > 110 && !this.still()) { this.told = now; this.hooks.moved(this.#note()); } });
+    clearTimeout(this.rest); this.rest = setTimeout(() => { if (this.dead || !this.ready) return; this.window(true); const p = this.#note(); if (this.still()) return; this.hooks.moved(p); this.hooks.settled(p); }, 180);
   }
   /** True while the view moves by itself, to follow the reading page. */
   still() { return performance.now() < (this.own || 0); }

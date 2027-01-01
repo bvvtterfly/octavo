@@ -20,14 +20,14 @@ export class Flow extends Surface {
     this.box.addEventListener('click', e => { if (!this.press(e)) this.#tap(e); }); this.box.addEventListener('keydown', e => this.key(e));
     for (const t of ['wheel', 'touchmove', 'pointerdown']) this.box.addEventListener(t, () => { this.pin = null; this.glide = 0; }, { passive: true });
     this.sizes = new ResizeObserver(() => { if (this.look && !this.dead) this.#resized(); }); this.sizes.observe(host);
-    this.grown = new ResizeObserver(l => this.#grew(l)); this.fontsDone = () => { if (this.look) this.#remeasure(); }; document.fonts.addEventListener('loadingdone', this.fontsDone);
+    this.grown = new ResizeObserver(l => this.#grew(l)); this.fontsDone = () => { if (!this.look) return; const keep = this.#held() || (performance.now() > this.busyUntil && this.seen); this.#remeasure(); if (keep) this.#restore(keep); }; document.fonts.addEventListener('loadingdone', this.fontsDone);
   }
   roots() { return [this.column]; }
 
   /* ---------- appearance ---------- */
   /** Applies a look. The line being read stays where it is on the screen. */
   layout(look) {
-    const keep = this.look ? this.#held() || (this.pin = this.#anchor()) : null; this.look = look; const { w, h } = this.size(); this.w = w; this.h = h;
+    const { w, h } = this.size(), keep = this.look ? this.#held() || (this.pin = (w === this.w && this.#anchor()) || this.seen || null) : null; this.look = look; this.w = w; this.h = h;
     this.m = this.wear(this.sheet, { width: this.box.clientWidth || w, height: h }); dress(this.frame, look.page); this.frame.dataset.frame = look.page.frame; this.box.style.setProperty('--ink', look.page.ink); this.box.style.setProperty('--paper', look.page.paper); const s = this.sheet.style; s.setProperty('--tall', Math.round(h * 0.82) + 'px'); s.setProperty('--my', look.layout.my + 'px'); s.setProperty('--vh', h + 'px');
     this.inset = Math.min(look.layout.my, 22) + (this.hooks.inset ? this.hooks.inset() : 0);
     this.#remeasure(); if (keep) this.#restore(keep); else this.#window();
@@ -85,10 +85,12 @@ export class Flow extends Surface {
     this.busyUntil = performance.now() + 220; if (!this.raf) this.raf = requestAnimationFrame(() => { this.raf = 0; if (this.dead) return; this.#window(); const now = performance.now(); if (now - (this.told || 0) > 110) { this.told = now; this.hooks.moved(this.place()); } });
     clearTimeout(this.rest); this.rest = setTimeout(() => { if (this.dead) return; if (this.waiting.size) this.#settle(); this.#window(); const p = this.place(); this.hooks.moved(p); this.hooks.settled(p); }, 200);
   }
-  /** The first character of the first whole line in view. */
+  /** The first character of the first whole line in view. Once the window has become wider or narrower the lines have already broken
+   * anew, and what was seen before counts until the page has been laid out again. */
   place() {
+    if (this.last && this.look && this.size().w !== this.w) return this.last;
     const end = this.box.scrollTop + this.h >= this.box.scrollHeight - 4 - (this.tail.offsetHeight || 0) * .6, a = this.pin && Math.abs(this.box.scrollTop - this.own) < 2 ? this.pin : this.#anchor(); if (!a) return this.last || { b: 0, o: 0, at: 0, frac: 0 };
-    const at = this.book.abs(a); return this.last = { b: a.b, o: a.o, at, frac: end ? 1 : this.book.frac(at), done: end };
+    this.seen = a; const at = this.book.abs(a); return this.last = { b: a.b, o: a.o, at, frac: end ? 1 : this.book.frac(at), done: end };
   }
   /** Characters currently on the screen, for counting the words read. */
   span() { const top = this.#edge(), low = top + this.h, l = [...this.column.querySelectorAll('.chunk > .b')], a = firstBlock(l, r => r.bottom <= top + 2), z = firstBlock(l, r => r.bottom <= low - 2); if (!a || !z) return null; const oa = firstChar(a, q => q.bottom <= top + 2), oz = z.getBoundingClientRect().bottom <= low ? z.textContent.length : firstChar(z, q => q.bottom <= low); return [this.book.abs({ b: +a.dataset.i, o: oa }), this.book.abs({ b: +z.dataset.i, o: oz })]; }
