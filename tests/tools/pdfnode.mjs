@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readPage } from '../../js/import/pdf/read.js';
+import { respace } from '../../js/import/pdf/spacing.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const warn = console.warn; console.warn = () => {};
@@ -33,5 +34,6 @@ export async function readAll(file, from = 1, to = 1e9) {
   const doc = await open(file), ctx = { OPS: pdfjs.OPS, fonts: new Map(), tagged: !!(await doc.getMarkInfo()) };
   const raws = [];
   for (let n = Math.max(1, from); n <= Math.min(to, doc.numPages); n++) raws.push(await readPage(await doc.getPage(n), n - 1, ctx));
+  respace(raws, ctx.fonts);
   return { doc, raws, fonts: ctx.fonts, ctx };
 }

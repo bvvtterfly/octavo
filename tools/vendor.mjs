@@ -39,7 +39,19 @@ put('fflate', 'esm/browser.js', 'fflate.js');
 put('dompurify', 'dist/purify.es.mjs', 'purify.js');
 put('docx-preview', 'dist/docx-preview.min.mjs', 'docx-preview.js');
 put('pdfjs-dist', 'legacy/build/pdf.min.mjs', 'pdf.mjs');
-put('pdfjs-dist', 'legacy/build/pdf.worker.min.mjs', 'pdf.worker.mjs');
+/* One addition to PDF.js: every text item also carries, for each of its letters, the gap before it in thousandths of the type size,
+ * doubled, plus 1 if the file has a space character there. import/pdf/spacing.js needs that; PDF.js itself keeps it to itself. */
+export const GAPS = [
+  ['let y=0;function saveLastChar(e){', 'let y=0,gap$=0,told$=0;function saveLastChar(e){'],
+  ['function compareWithLastPosition(e){const t=getCurrentTextTransform();', 'function compareWithLastPosition(e){gap$=0;const t=getCurrentTextTransform();'],
+  ['c=Math.sign(j.width||j.totalWidth);if(l<c*j.negativeSpaceMax)', 'c=Math.sign(j.width||j.totalWidth);gap$=l/_.fontSize;if(l<c*j.negativeSpaceMax)'],
+  ['saveLastChar(" ");continue}', 'saveLastChar(" ");told$=1;continue}'],
+  ['u||m.str.push(d);', 'u||m.str.push(d);{const g=2*Math.round(1e3*Math.max(-4,Math.min(4,gap$||0)))+told$,n=d.normalize("NFKC").length;(m.gaps||=[]).push(g);for(let k=1;k<n;k++)m.gaps.push(-2e3);told$=0}'],
+  ['fontName:e.fontName,hasEOL:e.hasEOL}}async function handleSetFont', 'fontName:e.fontName,hasEOL:e.hasEOL,gaps:e.gaps}}async function handleSetFont'],
+  ['w.items.push(runBidiTransform(j));j.initialized=!1;', 'w.items.push(runBidiTransform(j));j.gaps=void 0;j.initialized=!1;'],
+];
+export const withGaps = s => GAPS.reduce((t, [a, b]) => { if (t.split(a).length !== 2) throw new Error('PDF.js has changed; look at GAPS: ' + a); return t.replace(a, () => b); }, s);
+put('pdfjs-dist', 'legacy/build/pdf.worker.min.mjs', 'pdf.worker.mjs', withGaps);
 
 // docx-preview only needs loadAsync and file(): a few lines over fflate instead of all of JSZip
 fs.writeFileSync(path.join(V, 'jszip-shim.js'), `/* The sliver of JSZip's interface that docx-preview uses, on top of fflate. */

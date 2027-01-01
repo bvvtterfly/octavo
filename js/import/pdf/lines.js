@@ -103,7 +103,7 @@ export function segmentPage(raw, fonts) {
       segs.push(best); active.push(best);
     } else if (kind === 3) { best.parts.forEach(p => { p.k = 1; }); best.y = it.y; best.z = it.z; kind = 0; }
     const lead = /^\s/.test(it.s), gap = it.x - best.x1, z = Math.max(best.z, it.z);
-    best.parts.push({ it, s: it.s.trim(), k: kind, x0: it.x, x1, sp: best.parts.length > 0 && (best.sp || lead || gap > (kind || best.parts.at(-1).k ? 0.3 : 0.2) * z), gap });
+    best.parts.push({ it, s: it.s.trim(), k: kind, x0: it.x, x1, sp: best.parts.length > 0 && !it.glue && (best.sp || lead || gap > (kind || best.parts.at(-1).k ? 0.3 : 0.2) * z), gap });
     best.sp = /\s$/.test(it.s); best.n += it.c;
     best.x1 = Math.max(best.x1, x1); best.x0 = Math.min(best.x0, it.x);
     if (kind === 0) { best.y = it.y; if (it.z > best.z && it.c > 1) best.z = Math.max(best.z, it.z); }

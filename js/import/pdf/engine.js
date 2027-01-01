@@ -1,5 +1,6 @@
 /* PDF.js, loaded when first needed: opens files, reads them for the extractor, draws pages and parts of pages. */
 import { readPage } from './read.js';
+import { respace } from './spacing.js';
 
 const VENDOR = new URL('../../../vendor/', import.meta.url).href;
 let lib = null;
@@ -61,6 +62,7 @@ export async function readPdf(doc, { progress = () => {}, signal } = {}) {
     if (scanned) { run++; for (const it of raw.items) scanFonts.add(it.f); } else run = 0;
     raws.push(raw); progress(n / pages);
   }
+  respace(raws, ctx.fonts);
   return { raws, fonts: ctx.fonts, info: await about(doc) };
 }
 

@@ -9,7 +9,7 @@ import { fontHealth, stuckCapitals } from './health.js';
 import { solid } from './read.js';
 import { area, median } from './geometry.js';
 
-export const PARSER = 1;
+export const PARSER = 2;
 
 /**
  * raws: pages from readPage(); fonts: Map(id -> style)
