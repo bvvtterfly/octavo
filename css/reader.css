@@ -1,5 +1,5 @@
 /* Around the page: bars, panels, cards. They belong to the room; the page itself belongs to page.css and surface.css. */
-.reader { position: fixed; inset: 0; overflow: hidden; background: var(--u-bg); } .reader.waiting { display: grid; place-items: center; padding: 24px; } .waiting-card { max-width: 420px; text-align: center; display: grid; gap: 14px; justify-items: center; } .waiting-card h1 { font-size: 1.6em; } .waiting-card p { color: var(--u-soft); text-wrap: balance; }
+.reader { position: fixed; inset: 0; height: max(100%, var(--room, 0px)); overflow: hidden; background: var(--u-bg); } .reader.waiting { display: grid; place-items: center; padding: 24px; } .waiting-card { max-width: 420px; text-align: center; display: grid; gap: 14px; justify-items: center; } .waiting-card h1 { font-size: 1.6em; } .waiting-card p { color: var(--u-soft); text-wrap: balance; }
 .desk { position: absolute; inset: 0; display: flex; transition: inset .24s var(--ease); } .stage-wrap { position: relative; flex: 1 1 0; min-width: 0; } .reader[data-dock="right"] :is(.desk, .bar) { right: 384px; } .reader[data-dock="left"] :is(.desk, .bar) { left: 384px; }
 
 /* bars */

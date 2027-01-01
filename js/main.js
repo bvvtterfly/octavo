@@ -14,6 +14,19 @@ function recover(error) {
   root.replaceChildren(box);
 }
 
+/* On an iPhone an installed page is told that the screen is shorter than it is, by the height of the status bar, and a bare
+ * strip stays at the foot. --room is the true height; --below is what is missing at this moment. */
+if (navigator.standalone === true && window.top === window) {
+  const css = document.documentElement.style; let side = null;
+  const measure = () => {
+    const wide = matchMedia('(orientation: landscape)').matches, [a, b] = [screen.width, screen.height].sort((x, y) => x - y), w = wide ? b : a, h = wide ? a : b, gap = h - innerHeight;
+    if (side !== wide) { side = wide; css.removeProperty('--room'); } css.setProperty('--below', '0px');
+    if (Math.abs(innerWidth - w) > 1 || gap < 1 || gap > 70) return;
+    css.setProperty('--below', gap + 'px'); css.setProperty('--room', h + 'px');
+  };
+  measure(); addEventListener('resize', measure); addEventListener('pageshow', measure); addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement || document.activeElement === document.body) scrollTo(0, 0); }, 60));
+}
+
 const tries = +(get(KEY) || 0);
 if (tries >= 2) recover(null);
 else {
